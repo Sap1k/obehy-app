@@ -229,8 +229,10 @@ private fun LazyListScope.nearby(
             Unit
         }
 
+        // Nothing while they're looked for: with no fix to be had, a title and a bar that sit there
+        // for seconds and then go were all there ever was. The stops rise in when they come.
         NearbyStatus.Loading -> {
-            item(key = "near-loading") { NearbyLoading() }
+            Unit
         }
 
         NearbyStatus.NeedsPermission -> {
@@ -278,28 +280,6 @@ private fun LazyListScope.nearby(
         }
     }
 }
-
-/**
- * The user beat the stops here. Something redrawing every frame keeps the keyboard waiting, so the
- * animation holds back until the keyboard is on its way, or plainly isn't coming.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun NearbyLoading(modifier: Modifier = Modifier) {
-    var noKeyboard by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(KEYBOARD_ARRIVAL_MS)
-        noKeyboard = true
-    }
-    Column(modifier) {
-        SectionTitle(R.string.near_you)
-        AnimatedVisibility(WindowInsets.isImeVisible || noKeyboard) {
-            LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = ObehyTheme.spacing.l))
-        }
-    }
-}
-
-private const val KEYBOARD_ARRIVAL_MS = 1_000L
 
 /** Only for a wait worth showing: an answer in a moment shouldn't flash a bar on its way. */
 @Composable

@@ -196,6 +196,11 @@ private fun SwipedRide(
     // The ride swiped to, shown until the journey has become the one with it.
     var arriving by remember { mutableStateOf<SwapSide?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // The ride swiped in, left lying over the real one for a moment once that has taken its place.
+    var landing by remember { mutableStateOf<Landing?>(null) }
+    val landed = remember { Animatable(0f) }
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val shownRide by rememberUpdatedState(ride)
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -214,9 +219,17 @@ private fun SwipedRide(
 
     LaunchedEffect(journey) {
         if (busy) {
+            // The glance that came in fades into the ride as the timeline has it, rather than popping to it.
+            val was = landing?.takeIf { paged }
+            landed.snapTo(if (was != null) 1f else 0f)
             offset.snapTo(0f)
             arriving = null
             busy = false
+            try {
+                landed.animateTo(0f, fade)
+            } finally {
+                landing = null
+            }
         }
     }
 
@@ -249,6 +262,7 @@ private fun SwipedRide(
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 busy = true
                 arriving = side
+                landing = Landing(side, shownRide, later)
                 try {
                     offset.animateTo(if (later) -(width + gap) else width + gap, spring, velocity)
                     swap(next)
@@ -258,6 +272,7 @@ private fun SwipedRide(
                     if (busy) {
                         busy = false
                         arriving = null
+                        landing = null
                         scope.launch { offset.animateTo(0f, spring) }
                     }
                 }
@@ -282,16 +297,14 @@ private fun SwipedRide(
     }
 
     val pointing by remember { derivedStateOf { offset.value.sign } }
-    val slot = MaterialTheme.shapes.large
     Box(
         modifier
             .onSizeChanged { width = it.width }
             .onGloballyPositioned { left = it.positionInWindow().x }
             // Only while it's off its place: a ride at rest grows into its trip, past these bounds.
-            .graphicsLayer {
-                clip = offset.value != 0f
-                shape = slot
-            }.pointerInput(paged) {
+            // Square, as the window the rides pass through: a rounded one cuts corners out of them.
+            .graphicsLayer { clip = offset.value != 0f }
+            .pointerInput(paged) {
                 val tracker = VelocityTracker()
                 var settling: Job? = null
                 awaitEachGesture {
@@ -342,7 +355,15 @@ private fun SwipedRide(
                 }
             }
         }
-        Box(Modifier.graphicsLayer { translationX = offset.value }) {
+        Box(
+            Modifier.graphicsLayer {
+                translationX = offset.value
+                // On its way out it gives the stage to the ride coming in.
+                if (paged && size.width > 0f) {
+                    alpha = 1f - LEAVING_FADE * (abs(offset.value) / (size.width + gap)).coerceIn(0f, 1f)
+                }
+            },
+        ) {
             card()
             SwipeHints(neighbours, Modifier.matchParentSize())
         }
@@ -361,8 +382,26 @@ private fun SwipedRide(
                 )
             }
         }
+        landing?.takeIf { !busy }?.let { was ->
+            NextRide(
+                was.side,
+                was.instead,
+                was.later,
+                Modifier.matchParentSize().clearAndSetSemantics {}.graphicsLayer { alpha = landed.value },
+            )
+        }
     }
 }
+
+/** How much of itself a ride loses on its way out. */
+private const val LEAVING_FADE = 0.7f
+
+/** The glance of the ride swiped in ([side], [later]) in place of [instead], kept to fade out over the real thing. */
+private class Landing(
+    val side: SwapSide,
+    val instead: Leg.Transit,
+    val later: Boolean,
+)
 
 /** Small arrows at the sides of a ride that has a neighbour there: it can be swiped that way. */
 @Composable

@@ -100,6 +100,8 @@ internal fun PlannerDestination(
     if (state.restoring) return
     val wide = isWideWindow()
     val search = state.placeSearch
+    // Back from the journeys found is back to the search as it was typed, not out of the app.
+    BackHandler(enabled = state.results != Results.Idle) { viewModel.act(PlannerAction.CloseResults) }
     BackHandler(enabled = search != null) { viewModel.act(PlannerAction.ClosePlaceSearch) }
     LifecycleResumeEffect(viewModel) {
         viewModel.act(PlannerAction.CheckLocation)
@@ -337,7 +339,13 @@ private fun ResultsList(
                                     Modifier.weight(1f),
                                     horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
                                 ) {
-                                    if (results.failed) {
+                                    if (results.moreFailed && results.moreEarlier) {
+                                        Text(
+                                            stringResource(R.string.more_failed),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    } else if (results.failed) {
                                         Text(
                                             stringResource(R.string.refresh_failed),
                                             style = MaterialTheme.typography.bodySmall,
@@ -350,7 +358,9 @@ private fun ResultsList(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                if (results.earlierCursor != null) {
+                                if (results.loadingMore && results.moreEarlier) {
+                                    LoadingIndicator(Modifier.size(ObehyTheme.sizes.iconBadge))
+                                } else if (results.earlierCursor != null) {
                                     TextButton(
                                         onClick = { onAction(PlannerAction.Earlier) },
                                         shapes = ButtonDefaults.shapes(),
@@ -380,11 +390,19 @@ private fun ResultsList(
                             }
                         }
                     }
-                    if (results.loadingMore) {
+                    if (results.loadingMore && !results.moreEarlier) {
                         item(key = "more") { Centered { LoadingIndicator() } }
                     } else if (results.laterCursor != null && results.itineraries.isNotEmpty()) {
                         item(key = "later") {
-                            Centered {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (results.moreFailed && !results.moreEarlier) {
+                                    Text(
+                                        stringResource(R.string.more_failed),
+                                        Modifier.padding(top = ObehyTheme.spacing.s),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                                 TextButton(
                                     onClick = { onAction(PlannerAction.Later) },
                                     shapes = ButtonDefaults.shapes(),

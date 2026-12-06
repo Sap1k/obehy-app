@@ -644,6 +644,51 @@ class PlannerViewModelTest {
         }
 
     @Test
+    fun `later journeys that fail to load say so, and asking again clears it`() =
+        runTest(dispatcher) {
+            val (vm, _) = viewModel()
+            vm.fill()
+            vm.act(PlannerAction.Search)
+            advanceUntilIdle()
+
+            failing = true
+            vm.act(PlannerAction.Later)
+            advanceUntilIdle()
+
+            val failed = vm.state.value.results as Results.Loaded
+            assertTrue(failed.moreFailed)
+            assertTrue(!failed.moreEarlier)
+            assertTrue(!failed.loadingMore)
+            assertEquals(1, failed.itineraries.size)
+            assertEquals("next-first", failed.laterCursor)
+
+            failing = false
+            vm.act(PlannerAction.Later)
+            advanceUntilIdle()
+
+            val results = vm.state.value.results as Results.Loaded
+            assertTrue(!results.moreFailed)
+            assertEquals(2, results.itineraries.size)
+        }
+
+    @Test
+    fun `back from the results keeps what was typed`() =
+        runTest(dispatcher) {
+            val (vm, _) = viewModel()
+            vm.fill("B")
+            vm.act(PlannerAction.Search)
+            advanceUntilIdle()
+            val query = vm.state.value.query
+
+            vm.act(PlannerAction.CloseResults)
+            advanceUntilIdle()
+
+            assertEquals(Results.Idle, vm.state.value.results)
+            assertEquals(query, vm.state.value.query)
+            assertEquals(1, requests.size)
+        }
+
+    @Test
     fun `options are remembered and journeys on screen are searched again with them`() =
         runTest(dispatcher) {
             val (vm, settings) = viewModel()

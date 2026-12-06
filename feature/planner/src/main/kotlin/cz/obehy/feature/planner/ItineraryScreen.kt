@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -190,6 +191,7 @@ internal fun ItineraryScreen(
 ) {
     val itinerary = open.itinerary
     val title = stringResource(R.string.times, itinerary.start.expected.clock(), itinerary.end.expected.clock())
+    val scroll = rememberScrollState()
     SharedBounds(open.morphKey, modifier, holdOnExit = covered) {
         ObehyHeroScreen(
             title = title,
@@ -210,6 +212,7 @@ internal fun ItineraryScreen(
             onHeroClick = onMap,
             refreshing = open.refreshing,
             onRefresh = onRefresh,
+            scroll = scroll,
             actions = {
                 if (view.focused) WholeJourneyButton(view.framing == MapFraming.Whole, onWhole)
             },
@@ -218,7 +221,14 @@ internal fun ItineraryScreen(
                 OriginalJourneyChip(open.original != null, onRestore)
             },
         ) {
-            ItineraryTimeline(itinerary, query.from?.label(), query.to?.label(), onOpenTrip, swaps = swaps)
+            ItineraryTimeline(
+                itinerary,
+                query.from?.label(),
+                query.to?.label(),
+                onOpenTrip,
+                swaps = swaps,
+                scroll = scroll,
+            )
         }
     }
 }

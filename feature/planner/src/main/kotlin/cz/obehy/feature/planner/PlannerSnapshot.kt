@@ -24,7 +24,7 @@ internal data class PlannerSnapshot(
 internal fun PlannerState.toSnapshot() =
     PlannerSnapshot(
         query = query,
-        loaded = (results as? Results.Loaded)?.copy(loadingMore = false, refreshing = false),
+        loaded = (results as? Results.Loaded)?.copy(loadingMore = false, moreFailed = false, refreshing = false),
         open = open?.copy(refreshing = false),
         searchAgain = results is Results.Loading || results is Results.Failed || results is Results.NoLocation,
         picking = placeSearch?.target,

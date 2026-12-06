@@ -62,6 +62,8 @@ data class Sizes(
     val heroMap: Dp = 320.dp,
     /** What's left of it when the content has scrolled up: still a map worth looking at. */
     val heroMapStrip: Dp = 240.dp,
+    /** The widest a board's column of line badges gets. */
+    val lineColumnMax: Dp = 96.dp,
     /** The widest the results stay when a journey's detail is open beside them. */
     val listPane: Dp = 400.dp,
     /** One vehicle in a train's composition, and how far a cab end slants in. */

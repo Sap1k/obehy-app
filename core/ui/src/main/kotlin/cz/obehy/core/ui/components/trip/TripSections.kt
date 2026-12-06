@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.SubdirectoryArrowRight
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -453,11 +452,12 @@ fun hasTrainSection(
     positionFrom: String? = null,
 ): Boolean = trip.info?.vehicles?.isNotEmpty() == true || composition.shown != null || positionFrom != null
 
+/**
+ * Only an order that's known: most trips asked about turn out to have none, and a row saying it's
+ * being found out, gone a moment later, makes the screen jump twice for nothing.
+ */
 private val Composition?.shown: Composition?
-    get() =
-        this?.takeUnless { it.status == CompositionStatus.NotAvailable }?.takeIf {
-            it.segments.isNotEmpty() || it.status == CompositionStatus.Pending
-        }
+    get() = this?.takeUnless { it.status == CompositionStatus.NotAvailable }?.takeIf { it.segments.isNotEmpty() }
 
 /** The vehicle on the trip and the train's order, when anyone knows. */
 @Composable
@@ -520,11 +520,6 @@ private fun CompositionRow(
         verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
     ) {
         Text(stringResource(R.string.trip_train_order), style = MaterialTheme.typography.titleSmall)
-        if (composition.segments.isEmpty()) {
-            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            Caption(stringResource(R.string.trip_finding_order))
-            return@Column
-        }
         // The API's stretches, and where the rider is (where the journey boards, else the trip's next stop).
         val stretches = composition.stretches
         var chosen by rememberSaveable { mutableStateOf<Int?>(null) }

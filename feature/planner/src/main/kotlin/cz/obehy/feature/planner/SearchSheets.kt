@@ -83,7 +83,8 @@ internal fun TimeSheet(
     var now by rememberSaveable { mutableStateOf(query.time == null) }
     var date by rememberSaveable { mutableStateOf(initial.toLocalDate()) }
     var time by rememberSaveable { mutableStateOf(initial.toLocalTime().withSecond(0).withNano(0)) }
-    var picking by remember { mutableStateOf<Picker?>(null) }
+    // Saved like the rest: turning the phone shouldn't close the dialog over what was being picked.
+    var picking by rememberSaveable { mutableStateOf<Picker?>(null) }
     val motion = MaterialTheme.motionScheme
 
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {

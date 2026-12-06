@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="brand_name" translatable="false">Oběhy</string>
-    <string name="coming_soon">Coming soon</string>
 
     <string name="mode_walk">Walk</string>
     <string name="mode_subway">Metro</string>
@@ -47,7 +46,6 @@
     <string name="trip_vehicle">Vehicle</string>
     <string name="trip_train_order">Train order</string>
     <string name="trip_direction">Direction of travel</string>
-    <string name="trip_finding_order">Finding out the train\'s order…</string>
     <string name="trip_checking">%s, checking…</string>
     <string name="trip_span">%1$s – %2$s</string>
     <string name="trip_notes">Notes</string>

@@ -126,7 +126,8 @@ fun PreloadRouteMaps(
     val window = LocalWindowInfo.current.containerSize
     val height = heroFullHeight()
     val strip = heroStripHeight()
-    LaunchedEffect(look, window, height, strip) {
+    val insets = heroInsets()
+    LaunchedEffect(look, window, height, strip, insets) {
         val width = with(density) { window.width.toDp() }
 
         fun routeOf(legs: List<Leg>) = legs.flatMap { it.shape() } + surroundings(legs)?.path.orEmpty()
@@ -138,12 +139,12 @@ fun PreloadRouteMaps(
         fun fitOf(
             legs: List<Leg>,
             framing: MapFraming,
-        ) = shrinkFit(framing.points(routeOf(legs)), width, height, strip)
+        ) = shrinkFit(framing.points(routeOf(legs)), width, height, strip, insets)
 
         fun cameraOf(
             legs: List<Leg>,
             framing: MapFraming,
-        ) = framing.camera(routeOf(legs), width.value, height.value)
+        ) = framing.camera(routeOf(legs), width.value, height.value, insets)
 
         val failed = Collections.newSetFromMap(IdentityHashMap<List<Leg>, Boolean>())
 

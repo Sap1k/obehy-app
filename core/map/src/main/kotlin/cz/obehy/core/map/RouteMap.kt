@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
@@ -90,6 +93,7 @@ import org.maplibre.spatialk.geojson.Position
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.ln
 import kotlin.math.log2
@@ -135,6 +139,7 @@ fun RouteMap(
     val entrance = rememberEntrance()
     val cameFrom = remember { if (focus == HeroFocus.Arrive) lastHeroCamera else null }
     val strip = heroStripHeight()
+    val insets = if (shrunk != null) heroInsets() else null
     BoxWithConstraints(modifier) {
         val ready = json
         if (ready == null || style == null) {
@@ -145,11 +150,13 @@ fun RouteMap(
         // What it opens on. Moving on from there takes a live map.
         val opening = remember(points, maxWidth, maxHeight) { framing }
         val camera =
-            remember(opening, points, maxWidth, maxHeight) { opening.camera(points, maxWidth.value, maxHeight.value) }
+            remember(opening, points, maxWidth, maxHeight, insets) {
+                opening.camera(points, maxWidth.value, maxHeight.value, insets)
+            }
         if (focus == HeroFocus.Leave) SideEffect { lastHeroCamera = camera }
         val fit =
-            remember(opening, points, maxWidth, maxHeight, strip, shrunk != null) {
-                if (shrunk == null) null else shrinkFit(opening.points(points), maxWidth, maxHeight, strip)
+            remember(opening, points, maxWidth, maxHeight, strip, insets) {
+                if (insets == null) null else shrinkFit(opening.points(points), maxWidth, maxHeight, strip, insets)
             }
         val scale = { 1 - (1 - (fit?.scale ?: 1f)) * (shrunk?.invoke() ?: 0f) }
         val full = maxHeight
@@ -233,6 +240,7 @@ fun RouteMap(
                 points,
                 DpSize(maxWidth, maxHeight),
                 glideMillis,
+                insets,
             )
         }
         val picturing = lastStill?.takeUnless { interactive || (live && drawn) }
@@ -269,17 +277,38 @@ sealed interface MapFraming {
     /** The points this framing has to show, of all those of the route. */
     fun points(route: List<LatLon>): List<LatLon> = if (this is Focus) points else route
 
-    /** The camera for this framing of the [route] in a [width]×[height] dp map. */
+    /** The camera for this framing of the [route] in a [width]×[height] dp map, clear of a hero's [insets]. */
     fun camera(
         route: List<LatLon>,
         width: Float,
         height: Float,
+        insets: HeroInsets? = null,
     ): CameraPosition =
-        if (this is Follow) {
-            CameraPosition(Position(at.lon, at.lat), zoom = zoom)
-        } else {
-            frame(points(route), width, height)
+        when {
+            this is Follow -> CameraPosition(Position(at.lon, at.lat), zoom = zoom)
+            insets != null -> frame(points(route), width, height, top = insets.top, bottom = insets.bottom)
+            else -> frame(points(route), width, height)
         }
+}
+
+/**
+ * What lies over the top and the bottom of a map at the head of a screen, in dp: the status bar and
+ * the round buttons under it, and the sheet that overlaps its lower edge. A route framed clear of
+ * them keeps its end stops, and a vehicle coming to the first of them, in sight.
+ */
+data class HeroInsets(
+    val top: Double,
+    val bottom: Double,
+)
+
+/** The [HeroInsets] of an [cz.obehy.core.ui.ObehyHeroScreen]'s hero. */
+@Composable
+fun heroInsets(): HeroInsets {
+    val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val buttons = ObehyTheme.sizes.iconBadge + ObehyTheme.spacing.s * 2
+    // The sheet's overlap, and room for a vehicle's marker around a stop at the very edge.
+    val sheet = ObehyTheme.spacing.xl + ObehyTheme.sizes.icon
+    return HeroInsets((status + buttons).value.toDouble(), sheet.value.toDouble())
 }
 
 /** The framing that shows what matters of [legs] at [now]. */
@@ -320,6 +349,7 @@ private fun MovingCamera(
     points: List<LatLon>,
     size: DpSize,
     glideMillis: Int,
+    insets: HeroInsets?,
 ) {
     val gesture by rememberUpdatedState(onGesture)
     var byHand by rememberSaveable { mutableStateOf(false) }
@@ -336,7 +366,10 @@ private fun MovingCamera(
             }
         }
     }
-    val target = remember(framing, points, size) { framing.camera(points, size.width.value, size.height.value) }
+    val target =
+        remember(framing, points, size, insets) {
+            framing.camera(points, size.width.value, size.height.value, insets)
+        }
     LaunchedEffect(state, target, drawn) {
         if (!drawn) return@LaunchedEffect
         val move = cameraMove(placed, Placed(target, framing, points), byHand)
@@ -461,9 +494,12 @@ internal fun shrinkFit(
     width: Dp,
     height: Dp,
     strip: Dp,
+    insets: HeroInsets,
 ): ShrinkFit {
-    val full = frame(points, width.value, height.value).zoom
-    val small = frame(points, width.value, strip.value, STRIP_MARGIN).zoom
+    val full = frame(points, width.value, height.value, top = insets.top, bottom = insets.bottom).zoom
+    // The route sits off the middle by half the difference of the insets, and the strip keeps the middle.
+    val lean = abs(insets.top - insets.bottom).toFloat()
+    val small = frame(points, width.value, strip.value - lean, STRIP_MARGIN).zoom
     val scale = 2.0.pow(small - full).toFloat().coerceIn(MIN_SHRINK, 1f)
     return ShrinkFit(scale, DpSize(width / scale, max(height, strip / scale)))
 }
@@ -833,12 +869,17 @@ internal fun CameraPosition.offsetTo(point: LatLon): Pair<Float, Float> {
     return x.toFloat() to y.toFloat()
 }
 
-/** A camera showing every one of [points] in a [width]×[height] dp map, with a margin. */
+/**
+ * A camera showing every one of [points] in a [width]×[height] dp map, with a [margin] at the sides
+ * and [top] and [bottom]; where those two differ, the points sit that much off the middle.
+ */
 internal fun frame(
     points: List<LatLon>,
     width: Float,
     height: Float,
     margin: Double = 48.0,
+    top: Double = margin,
+    bottom: Double = margin,
 ): CameraPosition {
     if (points.isEmpty()) return CameraPosition(Position(15.5, 49.8), zoom = 6.0)
     val west = points.minOf { it.lon }
@@ -847,9 +888,13 @@ internal fun frame(
     val north = mercator(points.maxOf { it.lat })
     // MapLibre's world is 512 dp wide at zoom 0.
     val zoomX = log2((width - 2 * margin).coerceAtLeast(1.0) * 360 / ((east - west).coerceAtLeast(1e-5) * 512))
-    val zoomY = log2((height - 2 * margin).coerceAtLeast(1.0) * 2 * PI / ((north - south).coerceAtLeast(1e-7) * 512))
-    val centre = Position((west + east) / 2, Math.toDegrees(atan(sinh((south + north) / 2))))
-    return CameraPosition(centre, zoom = minOf(zoomX, zoomY, 16.0))
+    val room = (height - top - bottom).coerceAtLeast(1.0)
+    val zoomY = log2(room * 2 * PI / ((north - south).coerceAtLeast(1e-7) * 512))
+    val zoom = minOf(zoomX, zoomY, 16.0)
+    // The view's middle lies above the points' by half of what the top takes more than the bottom.
+    val lift = (top - bottom) / 2 * 2 * PI / (512 * 2.0.pow(zoom))
+    val centre = Position((west + east) / 2, Math.toDegrees(atan(sinh((south + north) / 2 + lift))))
+    return CameraPosition(centre, zoom = zoom)
 }
 
 private fun mercator(lat: Double): Double = ln(tan(PI / 4 + Math.toRadians(lat) / 2))

@@ -293,13 +293,10 @@ private fun LazyListScope.nearby(
             Unit
         }
 
+        // Nothing while they're looked for: with no fix to be had, a title and a bar that sit there
+        // for seconds and then go were all there ever was. The stops come in when they're found.
         NearbyStatus.Loading -> {
-            item(key = "near-loading") {
-                Column {
-                    SectionTitle(R.string.departures_nearby)
-                    LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(vertical = ObehyTheme.spacing.s))
-                }
-            }
+            Unit
         }
 
         NearbyStatus.NeedsPermission -> {

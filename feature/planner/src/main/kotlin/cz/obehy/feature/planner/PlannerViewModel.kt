@@ -123,6 +123,9 @@ sealed interface Results {
         /** When these journeys were asked for: how old their times are. */
         @Serializable(InstantSerializer::class) val fetchedAt: Instant,
         val loadingMore: Boolean = false,
+        /** Which way more were last asked for, and whether that didn't work: said beside the button, which asks again. */
+        val moreEarlier: Boolean = false,
+        val moreFailed: Boolean = false,
         val refreshing: Boolean = false,
         /** The last refresh didn't work; the times are as of [fetchedAt]. */
         val failed: Boolean = false,
@@ -280,6 +283,9 @@ sealed interface PlannerAction {
 
     /** Back to the journey as it was opened, before any ride was swapped. */
     data object RestoreOriginal : PlannerAction
+
+    /** Back from the results to the search as it was typed. */
+    data object CloseResults : PlannerAction
 
     /** A new, empty search; the remembered options stay. */
     data object Reset : PlannerAction
@@ -518,6 +524,12 @@ class PlannerViewModel
                 PlannerAction.CloseAlternatives -> {
                     alternativesJob?.cancel()
                     local.update { it.copy(alternatives = null) }
+                }
+
+                PlannerAction.CloseResults -> {
+                    searchJob?.cancel()
+                    refreshJob?.cancel()
+                    local.update { it.copy(results = Results.Idle, open = null, alternatives = null) }
                 }
 
                 PlannerAction.Reset -> {
@@ -904,7 +916,9 @@ class PlannerViewModel
             val shown = local.value.results as? Results.Loaded ?: return
             val cursor = (if (earlier) shown.earlierCursor else shown.laterCursor) ?: return
             if (shown.loadingMore) return
-            local.update { it.copy(results = shown.copy(loadingMore = true)) }
+            local.update {
+                it.copy(results = shown.copy(loadingMore = true, moreEarlier = earlier, moreFailed = false))
+            }
             searchJob =
                 viewModelScope.launch {
                     val page = journeys.search(local.value.query, settings.searchOptions.first(), cursor)
@@ -914,7 +928,7 @@ class PlannerViewModel
                         val merged =
                             when {
                                 more == null -> {
-                                    current.copy(loadingMore = false)
+                                    current.copy(loadingMore = false, moreFailed = true)
                                 }
 
                                 earlier -> {

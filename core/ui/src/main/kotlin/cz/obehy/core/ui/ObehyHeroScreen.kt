@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -54,14 +55,30 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import cz.obehy.core.ui.components.ObehyPullToRefresh
 
+/** How much of a low window (a phone on its side) a hero may take, at rest and as a strip: the content needs the rest. */
+private const val HERO_SHARE = 0.45f
+private const val STRIP_SHARE = 0.3f
+
+@Composable
+private fun windowHeight(): Dp =
+    with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height
+            .toDp()
+    }
+
 /** How tall a hero stands when the content has scrolled up, status bar included. */
 @Composable
 fun heroStripHeight(): Dp =
-    ObehyTheme.sizes.heroMapStrip + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    minOf(ObehyTheme.sizes.heroMapStrip, windowHeight() * STRIP_SHARE) +
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-/** How tall a hero stands at rest, status bar included. */
+/** How tall a hero stands at rest, status bar included: never less than its strip. */
 @Composable
-fun heroFullHeight(): Dp = ObehyTheme.sizes.heroMap + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+fun heroFullHeight(): Dp {
+    val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val map = minOf(ObehyTheme.sizes.heroMap, windowHeight() * HERO_SHARE)
+    return maxOf(map + status, heroStripHeight())
+}
 
 /**
  * A screen led by a picture (a journey's map), edge to edge under the status bar with a floating
@@ -69,7 +86,8 @@ fun heroFullHeight(): Dp = ObehyTheme.sizes.heroMap + WindowInsets.statusBars.as
  * in their place. As the content scrolls, the [hero] shrinks to a strip and the sheet stays right
  * under it; [hero] is told how far along that is, from 0 to 1, to keep what it shows in view.
  * Tapping the hero calls [onHeroClick]; pulling the content down calls [onRefresh]. With
- * [contentMorphKey], only the content below the sheet takes part in a [SharedBounds] morph.
+ * [contentMorphKey], only the content below the sheet takes part in a [SharedBounds] morph. The
+ * content scrolls with [scroll], which a caller keeps when its content has to move it.
  */
 @Composable
 fun ObehyHeroScreen(
@@ -82,12 +100,12 @@ fun ObehyHeroScreen(
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     contentMorphKey: Any? = null,
+    scroll: ScrollState = rememberScrollState(),
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(modifier = modifier, contentWindowInsets = WindowInsets(0)) { padding ->
         val body: @Composable () -> Unit = {
-            val scroll = rememberScrollState()
             val full = heroFullHeight()
             val strip = heroStripHeight()
             val overlap = ObehyTheme.spacing.xl

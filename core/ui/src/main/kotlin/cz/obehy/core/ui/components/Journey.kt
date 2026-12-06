@@ -159,12 +159,17 @@ fun LineBadge(
             color = colors.content,
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             textDecoration = if (cancelled) TextDecoration.LineThrough else null,
         )
     }
 }
 
-/** How wide a column of [LineBadge]s must be for all of [names], so what follows them lines up. */
+/**
+ * How wide a column of [LineBadge]s must be for all of [names], so what follows them lines up. One
+ * long name ("FlixBus 911") doesn't get to push every row's destination aside: past
+ * `lineColumnMax` it's cut short in its badge instead.
+ */
 @Composable
 fun rememberLineBadgeWidth(names: List<String>): Dp {
     val measurer = rememberTextMeasurer()
@@ -172,9 +177,10 @@ fun rememberLineBadgeWidth(names: List<String>): Dp {
     val style = MaterialTheme.typography.labelLarge
     val spacing = ObehyTheme.spacing
     val icon = ObehyTheme.sizes.iconSmall
-    return remember(names, density, style, spacing, icon) {
+    val most = ObehyTheme.sizes.lineColumnMax
+    return remember(names, density, style, spacing, icon, most) {
         val widest = names.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0
-        with(density) { widest.toDp() } + icon + spacing.xs + spacing.s * 2
+        (with(density) { widest.toDp() } + icon + spacing.xs + spacing.s * 2).coerceAtMost(most)
     }
 }
 

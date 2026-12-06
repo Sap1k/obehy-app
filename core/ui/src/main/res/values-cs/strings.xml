@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="coming_soon">Připravujeme</string>
 
     <string name="mode_walk">Pěšky</string>
     <string name="mode_subway">Metro</string>
@@ -46,7 +45,6 @@
     <string name="trip_vehicle">Vozidlo</string>
     <string name="trip_train_order">Řazení vlaku</string>
     <string name="trip_direction">Směr jízdy</string>
-    <string name="trip_finding_order">Zjišťujeme řazení vlaku…</string>
     <string name="trip_checking">%s, ověřujeme…</string>
     <string name="trip_span">%1$s – %2$s</string>
     <string name="trip_notes">Poznámky</string>

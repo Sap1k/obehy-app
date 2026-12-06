@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +40,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +54,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -108,8 +112,10 @@ import cz.obehy.core.ui.icon
 import cz.obehy.core.ui.pressScale
 import cz.obehy.core.ui.rideMorphKey
 import cz.obehy.core.ui.scaledBy
+import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.abs
 
 /** How often a journey is checked for what has gone wrong, and its stage brought up to date. */
 private const val PROGRESS_EVERY_MS = 10_000L
@@ -118,7 +124,7 @@ private const val PROGRESS_EVERY_MS = 10_000L
  * A journey as one continuous line: each ride in its route's colour between the stops where you
  * board and alight, walks dotted with the time to spare, the stops in between folded away. Once
  * under way, what's gone by is muted. [fromName] and [toName] name the ends when they are an
- * address rather than a stop.
+ * address rather than a stop. [scroll] is what the screen scrolls by, for a swapped ride to stay put.
  */
 @Composable
 internal fun ItineraryTimeline(
@@ -128,6 +134,7 @@ internal fun ItineraryTimeline(
     onOpenTrip: (Leg.Transit) -> Unit,
     modifier: Modifier = Modifier,
     swaps: RideSwaps? = null,
+    scroll: ScrollState? = null,
 ) {
     val walk = walkStroke()
     val legs = itinerary.legs
@@ -139,6 +146,12 @@ internal fun ItineraryTimeline(
     val trouble by remember(itinerary) { derivedStateOf { itinerary.troubleAt(checkedAt.value) } }
     var unfolded by rememberSaveable(itinerary.key) { mutableStateOf(listOf<Int>()) }
     val spans = remember(legs, unfolded) { legs.timelineSpans(unfolded.toSet()) }
+    val anchor = remember { SwapAnchor() }
+    // Long enough for the rows above a swapped ride, and the header over them, to settle.
+    LaunchedEffect(itinerary.key) {
+        delay(ANCHOR_MS)
+        anchor.release()
+    }
     Column(modifier) {
         // One span for each row, handed out in the order the rows are laid out.
         val rows = spans.iterator()
@@ -221,8 +234,15 @@ internal fun ItineraryTimeline(
                                 itinerary.key,
                                 swaps?.neighbours?.get(index),
                                 swaps?.style.orEmpty(),
-                                onSwap = { swaps?.onSwap?.invoke(index, it) },
+                                onSwap = {
+                                    anchor.hold(index, it.index, itinerary.key)
+                                    swaps?.onSwap?.invoke(index, it)
+                                },
                                 onRetry = { swaps?.onRetry?.invoke() },
+                                modifier =
+                                    Modifier.onGloballyPositioned {
+                                        anchor.placed(index, itinerary.key, it.positionInWindow().y, scroll)
+                                    },
                                 content = card,
                             )
                         },
@@ -249,6 +269,54 @@ internal fun ItineraryTimeline(
                     )
                 }
             }
+        }
+    }
+}
+
+/** How long a swapped ride is held where it was while the journey around it changes. */
+private const val ANCHOR_MS = 700L
+
+/**
+ * Keeps a ride that was swapped where it was on screen. A swap can change what's above it (another
+ * ride and walk before an earlier one, the way back to the original in the header), and the ride
+ * under the finger would jump away with it; the screen scrolls by as much instead.
+ */
+private class SwapAnchor {
+    private class Held(
+        val index: Int,
+        val top: Float,
+        val from: String,
+    )
+
+    private val tops = mutableMapOf<Int, Float>()
+    private var held: Held? = null
+
+    /** The ride at [index] of the [journey] is being swapped, to be found at [next] in the one it becomes. */
+    fun hold(
+        index: Int,
+        next: Int,
+        journey: String,
+    ) {
+        held = tops[index]?.let { Held(next, it, journey) }
+    }
+
+    fun release() {
+        held = null
+    }
+
+    /** The ride at [index] of the [journey] has its [top] here in the window now. */
+    fun placed(
+        index: Int,
+        journey: String,
+        top: Float,
+        scroll: ScrollState?,
+    ) {
+        val held = held
+        if (held == null || journey == held.from) {
+            tops[index] = top
+        } else if (index == held.index && scroll != null && !scroll.isScrollInProgress) {
+            val moved = top - held.top
+            if (abs(moved) >= 1f) scroll.dispatchRawDelta(moved)
         }
     }
 }
