@@ -246,6 +246,33 @@ class FollowTextTest {
         assertEquals("LD from Náměstí Míru at 09:15, platform A", told("08:00:00", journey = odd).text)
     }
 
+    @Test
+    fun `a train goes by its number, a suburban line by its line`() {
+        fun asTrain(mode: Mode) =
+            JOURNEY.copy(
+                legs =
+                    JOURNEY.legs.map {
+                        if (it is Leg.Transit) {
+                            it.copy(
+                                mode = mode,
+                                line = "RJ",
+                                name = "RJ 384",
+                            )
+                        } else {
+                            it
+                        }
+                    },
+            )
+        assertEquals(
+            "Train RJ 384 from Náměstí Míru at 09:15, platform A",
+            told("08:00:00", journey = asTrain(Mode.LongDistanceRail)).text,
+        )
+        assertEquals(
+            "Train RJ from Náměstí Míru at 09:15, platform A",
+            told("08:00:00", journey = asTrain(Mode.SuburbanRail)).text,
+        )
+    }
+
     /** The ride at [index] running [minutes] late from end to end. */
     private fun Itinerary.delayed(
         index: Int,

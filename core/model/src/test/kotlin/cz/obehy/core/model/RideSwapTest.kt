@@ -53,6 +53,19 @@ class RideSwapTest {
         staySeated = staySeated,
     )
 
+    @Test
+    fun `a refresh brings times, and leaves the changes as the search counted them`() {
+        // One train under two numbers: no change, though a refresh counts one.
+        val through = Itinerary(listOf(ride("1", "A", "B", 0, 10), ride("2", "B", "C", 10, 20, true)), transfers = 0)
+        val late = Itinerary(listOf(ride("1", "A", "B", 2, 12), ride("2", "B", "C", 12, 22, true)), transfers = 1)
+
+        val fresh = through.refreshedBy(late)
+
+        assertEquals(0, fresh?.transfers)
+        assertEquals(late.legs, fresh?.legs)
+        assertNull(through.refreshedBy(Itinerary(listOf(ride("1", "A", "B", 0, 10), ride("9", "B", "C", 10, 20)), 1)))
+    }
+
     /** A → B on foot, B → C by 1, which goes on to D as 2, a walk to E, E → F by 3, and a walk to G. */
     private val journey =
         Itinerary(

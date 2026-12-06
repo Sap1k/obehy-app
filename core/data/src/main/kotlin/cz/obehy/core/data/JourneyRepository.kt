@@ -107,12 +107,7 @@ class JourneyRepository
                         }.awaitAll()
                 }
             val fresh =
-                answers.mapNotNull { (old, new) ->
-                    new.getOrNull()?.takeIf(old::isRefreshedBy)?.let {
-                        old.key to
-                            it
-                    }
-                }
+                answers.mapNotNull { (old, new) -> new.getOrNull()?.let(old::refreshedBy)?.let { old.key to it } }
             if (fresh.isEmpty()) {
                 // The server saying no (4xx) to a journey it gave before means it has it no more.
                 throw answers.firstNotNullOfOrNull { it.second.exceptionOrNull() }?.takeUnless {

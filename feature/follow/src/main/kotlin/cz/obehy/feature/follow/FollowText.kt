@@ -144,9 +144,13 @@ private class Teller(
         }
     }
 
-    /** "Tram 9": the line, with what kind of transport it is where that has a name. */
+    /**
+     * "Tram 9": the line, with what kind of transport it is where that has a name. A train that
+     * isn't a suburban line goes by its full name, number and all ("Train RJ 384"), as the
+     * journey's screen and the station's boards have it: "Train RJ" could be any of them.
+     */
     fun label(ride: Leg.Transit): String {
-        val line = ride.line ?: ride.name
+        val line = if (ride.mode in NUMBERED) ride.name else ride.line ?: ride.name
         return words.mode(ride.mode)?.let { words.ride.format(locale, it, line) } ?: line
     }
 
@@ -334,6 +338,9 @@ private class Teller(
     private companion object {
         const val MINUTES_IN_HOUR = 60
         const val SECONDS_TO_ROUND_UP = 59L
+
+        /** The kinds of train told apart by their number, not by a line. */
+        val NUMBERED = setOf(Mode.RegionalRail, Mode.LongDistanceRail, Mode.HighSpeedRail, Mode.NightRail)
 
         /** A walk shorter than this is a few steps across a platform: not worth a line. */
         val SHORTEST_WALK: Duration = Duration.ofMinutes(1)

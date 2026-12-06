@@ -191,6 +191,13 @@ data class Itinerary(
             fresh.rides.all { it.tripId != null } &&
             fresh.rides.map { it.tripId } == rides.map { it.tripId }
 
+    /**
+     * This journey with [fresh]'s newer times, or null when [fresh] isn't the same journey
+     * ([isRefreshedBy]). How many changes it has stays as the search counted them: the same rides
+     * have the same changes, and a refresh counts a train that goes on under another number as one.
+     */
+    fun refreshedBy(fresh: Itinerary): Itinerary? = fresh.takeIf(::isRefreshedBy)?.copy(transfers = transfers)
+
     val start: TimePoint get() = legs.first().start
     val end: TimePoint get() = legs.last().end
     val duration: Duration get() = Duration.between(start.expected, end.expected)
