@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Historie zpoždění</string>
+    <string name="history_none">Zatím žádné záznamy o jízdách.</string>
+    <string name="history_failed">Historii se nepodařilo načíst.</string>
+    <string name="history_retry">Zkusit znovu</string>
+    <string name="history_stretch">%1$s → %2$s</string>
+    <plurals name="history_runs">
+        <item quantity="one">Poslední %d jízda</item>
+        <item quantity="few">Poslední %d jízdy</item>
+        <item quantity="many">Posledních %d jízdy</item>
+        <item quantity="other">Posledních %d jízd</item>
+    </plurals>
+    <string name="history_share">%d %%</string>
+    <string name="history_left_on_time">Odjezd včas</string>
+    <string name="history_arrived_on_time">Příjezd včas</string>
+    <string name="history_usual_arrival">Obvyklý příjezd</string>
+    <string name="history_times">%d×</string>
+    <string name="history_cancelled">Zrušeno</string>
+    <string name="history_early_marker">−%d</string>
+    <string name="history_estimated">~%s</string>
+    <string name="history_unknown">–</string>
+    <string name="history_departure">Odjezd</string>
+    <string name="history_arrival">Příjezd</string>
+    <string name="history_worst">Nejvíc cestou</string>
+    <string name="history_arrival_delays">Zpoždění příjezdu, minuty</string>
+    <string name="history_day_spoken">%1$s, %2$s</string>
+    <string name="history_by_stop">Po zastávkách</string>
+    <string name="history_day_by_day">Den po dni</string>
+    <string name="history_on_time">Včas</string>
+    <string name="history_usually">Obvykle</string>
+    <string name="history_stop_spoken">%1$s, obvykle %2$s</string>
+    <string name="history_bar_legend">Obvyklé zpoždění; světlejší část pokrývá 9 jízd z 10.</string>
+    <string name="history_profile_legend">Obvyklé zpoždění po trase v minutách; pás pokrývá 9 jízd z 10.</string>
+    <string name="history_latest_at">Nejvíc: %1$s</string>
+</resources>

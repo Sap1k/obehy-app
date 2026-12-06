@@ -130,6 +130,22 @@ class ObehyApi(
                 from?.let { parameter("from", it) }
             }.body()
 
+    /**
+     * A trip's journey as it ran on the service dates the API keeps (two weeks by default), and how
+     * late it usually was between the stops [from] and [to] (location IDs of its calls; the whole
+     * trip without them, or where they aren't its stops in that order).
+     */
+    suspend fun history(
+        tripId: String,
+        from: String? = null,
+        to: String? = null,
+    ): ObehyTripHistory =
+        client
+            .get("${baseUrl}trips/${tripId.encodeURLPathPart()}/history") {
+                from?.let { parameter("from", it) }
+                to?.let { parameter("to", it) }
+            }.body()
+
     /** A trip ID's `%` is part of the ID: it goes out encoded again, or the ID names another trip. */
     private fun tripUrl(
         tripId: String,

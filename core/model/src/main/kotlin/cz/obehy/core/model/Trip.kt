@@ -237,6 +237,8 @@ data class TripInfo(
     /** Where the journey boards, in Oběhy's terms, when that's known. */
     val boardingLocationId: String? = null,
     val boardingSequence: Int? = null,
+    /** Where the journey gets off, in Oběhy's terms, when that's known. */
+    val alightingLocationId: String? = null,
     /** Where anything on the trip was last seen, a train known only by its number included. */
     val positions: List<VehiclePosition> = emptyList(),
 )

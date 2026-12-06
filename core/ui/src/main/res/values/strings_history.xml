@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Delay history</string>
+    <string name="history_none">No past runs recorded yet.</string>
+    <string name="history_failed">The history didn\'t load.</string>
+    <string name="history_retry">Try again</string>
+    <string name="history_stretch">%1$s → %2$s</string>
+    <plurals name="history_runs">
+        <item quantity="one">Past %d run</item>
+        <item quantity="other">Past %d runs</item>
+    </plurals>
+    <string name="history_share">%d %%</string>
+    <string name="history_left_on_time">Left on time</string>
+    <string name="history_arrived_on_time">Arrived on time</string>
+    <string name="history_usual_arrival">Usual arrival</string>
+    <string name="history_times">%d×</string>
+    <string name="history_cancelled">Cancelled</string>
+    <string name="history_early_marker">−%d</string>
+    <string name="history_estimated">~%s</string>
+    <string name="history_unknown">–</string>
+    <string name="history_departure">Departure</string>
+    <string name="history_arrival">Arrival</string>
+    <string name="history_worst">Latest on the way</string>
+    <string name="history_arrival_delays">Arrival delay, minutes</string>
+    <string name="history_day_spoken">%1$s, %2$s</string>
+    <string name="history_by_stop">By stop</string>
+    <string name="history_day_by_day">Day by day</string>
+    <string name="history_on_time">On time</string>
+    <string name="history_usually">Usually</string>
+    <string name="history_stop_spoken">%1$s, usually %2$s</string>
+    <string name="history_bar_legend">Usual delay; the lighter part covers 9 runs in 10.</string>
+    <string name="history_profile_legend">Usual delay along the way, in minutes; the band covers 9 runs in 10.</string>
+    <string name="history_latest_at">Latest at %1$s</string>
+</resources>

@@ -98,6 +98,21 @@ data class Sizes(
     val mapGripHeight: Dp = 4.dp,
     /** How much of a live map the vehicle sheet covers when it only peeks: its head and the stops around the vehicle. */
     val mapSheetPeek: Dp = 340.dp,
+    /** A day of a delay history, as a cell of its calendar. */
+    val historyDay: Dp = 44.dp,
+    /** The ring round the day picked. */
+    val historyRing: Dp = 2.dp,
+    /** A delay history's chart of days, and of the stops along the way. */
+    val historyChart: Dp = 112.dp,
+    val historyProfile: Dp = 88.dp,
+    /** A bar of the days' chart at its widest, and the least of one there is to see. */
+    val historyBarWidth: Dp = 18.dp,
+    val historyBarLeast: Dp = 3.dp,
+    /** A stop's bar in a delay history. */
+    val historyStopBar: Dp = 96.dp,
+    val historyStopBarHeight: Dp = 8.dp,
+    /** A delay's own column in a delay history's rows. */
+    val historyDelayColumn: Dp = 64.dp,
 )
 
 private const val HALF_LIGHT = 0.5f

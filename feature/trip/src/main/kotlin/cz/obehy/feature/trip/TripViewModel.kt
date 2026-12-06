@@ -4,10 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.data.TripRepository
 import cz.obehy.core.data.TripRequest
 import cz.obehy.core.model.Composition
 import cz.obehy.core.model.CompositionStatus
+import cz.obehy.core.model.Experiment
+import cz.obehy.core.model.HistoryLoad
 import cz.obehy.core.model.TripDetail
 import cz.obehy.core.model.TripInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,6 +44,9 @@ internal data class TripState(
     val failed: Boolean = false,
     /** The maps stay on the vehicle. */
     val following: Boolean = false,
+    val history: HistoryLoad = HistoryLoad.NotAsked,
+    /** How the history is drawn (`Experiment.DelayHistory`). */
+    val historyVariant: String = Experiment.DelayHistory.variants.first(),
 )
 
 @HiltViewModel
@@ -49,6 +55,7 @@ internal class TripViewModel
     constructor(
         saved: SavedStateHandle,
         private val trips: TripRepository,
+        settings: SettingsRepository,
     ) : ViewModel() {
         private val route = saved.toRoute<TripRoute>()
 
@@ -67,6 +74,11 @@ internal class TripViewModel
 
         init {
             load()
+            viewModelScope.launch {
+                settings.settings.collect { now ->
+                    local.update { it.copy(historyVariant = now.variant(Experiment.DelayHistory)) }
+                }
+            }
         }
 
         /** The plain trip unless it's here already, then what's only known once a trip is opened. */
@@ -139,6 +151,17 @@ internal class TripViewModel
             viewModelScope.launch {
                 val fresh = trips.positions(trip)
                 local.update { state -> state.copy(trip = state.trip?.copy(info = fresh.info)) }
+            }
+        }
+
+        /** The trip's past delays, once its history comes on screen; asked again after a failure. */
+        fun loadHistory() {
+            val info = local.value.trip?.info ?: return
+            if (local.value.history is HistoryLoad.Loading || local.value.history is HistoryLoad.Loaded) return
+            local.update { it.copy(history = HistoryLoad.Loading) }
+            viewModelScope.launch {
+                val load = trips.history(info).fold({ HistoryLoad.Loaded(it) }, { HistoryLoad.Failed })
+                local.update { it.copy(history = load) }
             }
         }
 

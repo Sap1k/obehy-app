@@ -4,6 +4,7 @@ import cz.obehy.core.model.Composition
 import cz.obehy.core.model.Leg
 import cz.obehy.core.model.StopCall
 import cz.obehy.core.model.TripDetail
+import cz.obehy.core.model.TripHistory
 import cz.obehy.core.model.TripInfo
 import cz.obehy.core.model.TripRef
 import cz.obehy.core.model.TripStop
@@ -17,6 +18,8 @@ import cz.obehy.core.network.obehy.addedTo
 import cz.obehy.core.network.obehy.toDomain
 import cz.obehy.core.network.obehy.toTripDetail
 import cz.obehy.core.network.obehy.toTripInfo
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -137,6 +140,7 @@ class TripRepository
                             fresh?.toTripInfo(appLanguage())?.copy(
                                 boardingLocationId = info.boardingLocationId,
                                 boardingSequence = info.boardingSequence,
+                                alightingLocationId = info.alightingLocationId,
                             ) ?: info,
                     )
                 }
@@ -194,6 +198,22 @@ class TripRepository
                 }
             }
 
+        /**
+         * How the trip of [info] ran on the days before, between where the journey boards and gets
+         * off, or over all of it when that isn't known. Null where Oběhy keeps no history of it.
+         */
+        suspend fun history(info: TripInfo): Result<TripHistory?> =
+            runCatching {
+                withContext(computation) {
+                    try {
+                        obehy.history(info.tripId, info.boardingLocationId, info.alightingLocationId).toDomain()
+                    } catch (failure: ClientRequestException) {
+                        if (failure.response.status != HttpStatusCode.NotFound) throw failure
+                        null
+                    }
+                }
+            }
+
         private suspend fun ride(motisTripId: String): Leg.Transit =
             requireNotNull(motis.trip(motisTripId, appLanguage()).toTrip(motisTripId)) { "no such trip" }
 
@@ -205,8 +225,9 @@ class TripRepository
             val ref = leg.trip ?: return null
             val trip = obehy.trip(ref.tripId, ref.serviceDate)
             val stops = trip.addedTo(plain.stops, leg.stopSequences)
-            val boarding = leg.calls.firstOrNull()?.takeIf { leg.legCalls }
-            return plain.copy(stops = stops, info = trip.toTripInfo(appLanguage(), boarding))
+            val ridden = leg.calls.takeIf { leg.legCalls }
+            val info = trip.toTripInfo(appLanguage(), ridden?.firstOrNull(), ridden?.lastOrNull())
+            return plain.copy(stops = stops, info = info)
         }
 
         private suspend fun resolved(

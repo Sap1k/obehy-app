@@ -42,10 +42,11 @@ fun ObehyTrip.addedTo(
     }
 }
 
-/** This trip's details in [language], for a journey boarding at [boarding] (a call of the trip). */
+/** This trip's details in [language], for a journey riding from [boarding] to [alighting] (calls of the trip). */
 fun ObehyTrip.toTripInfo(
     language: String,
     boarding: TripCall? = null,
+    alighting: TripCall? = null,
 ): TripInfo =
     TripInfo(
         tripId = tripId,
@@ -63,6 +64,7 @@ fun ObehyTrip.toTripInfo(
         hasComposition = composition,
         boardingLocationId = boarding?.locationId,
         boardingSequence = boarding?.sequence,
+        alightingLocationId = alighting?.locationId,
         positions =
             vehicles.mapNotNull { vehicle ->
                 val lat = vehicle.latitude

@@ -49,6 +49,7 @@ import cz.obehy.core.ui.components.NoticeCard
 import cz.obehy.core.ui.components.StateMessage
 import cz.obehy.core.ui.components.rememberNow
 import cz.obehy.core.ui.components.trip.ConnectionsSection
+import cz.obehy.core.ui.components.trip.DelayHistorySection
 import cz.obehy.core.ui.components.trip.NotesSection
 import cz.obehy.core.ui.components.trip.Schedule
 import cz.obehy.core.ui.components.trip.TrainSection
@@ -137,6 +138,7 @@ internal fun TripDestination(
         onFollow = viewModel::follow,
         onRefresh = { viewModel.refresh() },
         onRetry = viewModel::load,
+        onHistory = viewModel::loadHistory,
     )
 }
 
@@ -182,6 +184,7 @@ internal fun TripScreen(
     onFollow: (Boolean) -> Unit,
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
+    onHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val trip = state.trip
@@ -205,7 +208,7 @@ internal fun TripScreen(
     ) {
         when {
             trip != null -> {
-                TripContent(state, trip)
+                TripContent(state, trip, onHistory)
             }
 
             state.failed -> {
@@ -246,6 +249,7 @@ private fun TripMap(
 private fun TripContent(
     state: TripState,
     trip: TripDetail,
+    onHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val info = trip.info
@@ -257,6 +261,10 @@ private fun TripContent(
         }
         Schedule(trip, Modifier.padding(top = ObehyTheme.spacing.s))
         Arriving(hasTrainSection(trip, state.composition)) { TrainSection(trip, state.composition) }
+        // Only Oběhy keeps a history, and only of the trips it knows.
+        Arriving(info != null) {
+            DelayHistorySection(state.history, state.historyVariant, onReach = onHistory, onRetry = onHistory)
+        }
         Arriving(info?.notes?.isEmpty == false) { info?.let { NotesSection(it.notes) } }
         Arriving(info?.connections?.isNotEmpty() == true) { info?.let { ConnectionsSection(it.connections) } }
     }

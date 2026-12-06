@@ -52,11 +52,16 @@ private val OBEHY_TRIP =
     """{"trip_id":"o","service_date":"2026-11-04","composition":true,
     "calls":[${call(10, "a")},${call(20, "b")},${call(30, "c")},${call(40, "d")}]}"""
 
+private val HISTORY =
+    """{"since":"2026-10-21","until":"2026-11-04","cancelled":1,
+    "days":[{"service_date":"2026-11-03","cancelled":true,"worked_by":[],"calls":[]}],"stops":[],"segment":null}"""
+
 class TripRepositoryTest {
     private val prefs = MemoryPreferences()
     private val settings = SettingsRepository(prefs)
     private val asked = mutableListOf<String>()
     private var obehyWorks = true
+    private var historyStatus = HttpStatusCode.OK
 
     private val repository =
         TripRepository(
@@ -75,9 +80,22 @@ class TripRepositoryTest {
                     MockEngine { request ->
                         asked += request.url.encodedPath
                         when {
-                            !obehyWorks -> respond("{}", HttpStatusCode.InternalServerError, JSON)
-                            request.url.encodedPath.endsWith("enrich") -> respond(ENRICHED, HttpStatusCode.OK, JSON)
-                            else -> respond(OBEHY_TRIP, HttpStatusCode.OK, JSON)
+                            !obehyWorks -> {
+                                respond("{}", HttpStatusCode.InternalServerError, JSON)
+                            }
+
+                            request.url.encodedPath.endsWith("enrich") -> {
+                                respond(ENRICHED, HttpStatusCode.OK, JSON)
+                            }
+
+                            request.url.encodedPath.endsWith("history") -> {
+                                asked += request.url.encodedQuery
+                                respond(HISTORY, historyStatus, JSON)
+                            }
+
+                            else -> {
+                                respond(OBEHY_TRIP, HttpStatusCode.OK, JSON)
+                            }
                         }
                     },
                     ObehyJson,
@@ -175,5 +193,31 @@ class TripRepositoryTest {
             assertEquals(1..2, fresh.boarded)
             assertEquals("ob", fresh.info!!.boardingLocationId)
             assertFalse(asked.any { it.endsWith("enrich") })
+        }
+
+    @Test
+    fun `a trip's history is asked about the stretch the journey rides`() =
+        runTest {
+            settings.setMode(AppMode.Obehy)
+            val info = load("b", "c").info!!
+
+            val history = repository.history(info).getOrThrow()!!
+
+            assertEquals("from=ob&to=oc", asked.last())
+            assertEquals(1, history.cancelled)
+            assertTrue(history.runs.single().cancelled)
+        }
+
+    @Test
+    fun `a trip Oběhy keeps no history of has none, which is no failure`() =
+        runTest {
+            settings.setMode(AppMode.Obehy)
+            val info = load("b", "c").info!!
+
+            historyStatus = HttpStatusCode.NotFound
+            assertNull(repository.history(info).getOrThrow())
+
+            historyStatus = HttpStatusCode.InternalServerError
+            assertTrue(repository.history(info).isFailure)
         }
 }

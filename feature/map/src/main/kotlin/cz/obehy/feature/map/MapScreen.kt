@@ -157,6 +157,8 @@ internal interface MapActions {
 
     fun retryTrip()
 
+    fun loadHistory()
+
     fun loadBoard()
 
     fun showBoard(side: BoardSide)

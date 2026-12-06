@@ -300,3 +300,66 @@ data class ObehyCompositionStretch(
     val toCall: ObehyCompositionCall,
     val segments: List<Int>,
 )
+
+/** `/trips/{id}/history`: the days are latest first, the stops in call order. */
+@Serializable
+data class ObehyTripHistory(
+    val since: String,
+    val until: String,
+    val days: List<ObehyHistoryDay> = emptyList(),
+    val cancelled: Int = 0,
+    val stops: List<ObehyHistoryStop> = emptyList(),
+    val segment: ObehyHistorySegment? = null,
+)
+
+@Serializable
+data class ObehyHistoryDay(
+    val serviceDate: String,
+    val cancelled: Boolean = false,
+    val workedBy: List<ObehyHistoryVehicle> = emptyList(),
+    /** The run over the asked segment; none if the day doesn't call at both its ends. */
+    val segment: ObehyHistoryRun? = null,
+)
+
+@Serializable
+data class ObehyHistoryVehicle(
+    val vehicleId: String,
+    val displayName: String,
+    /** A vehicle a source names as such, not a run keyed by its trip or train number. */
+    val physical: Boolean = false,
+)
+
+@Serializable
+data class ObehyHistoryDelay(
+    val delayMin: Int? = null,
+    val punctuality: String = UNKNOWN,
+    val estimated: Boolean = false,
+)
+
+@Serializable
+data class ObehyHistoryRun(
+    val start: ObehyHistoryDelay,
+    val end: ObehyHistoryDelay,
+    val worst: ObehyHistoryDelay,
+)
+
+@Serializable
+data class ObehyHistoryStop(
+    val locationId: String,
+    val name: String,
+    val runs: Int = 0,
+    val onTimeShare: Double? = null,
+    val medianDelayS: Int? = null,
+    val p90DelayS: Int? = null,
+    val maxDelayS: Int? = null,
+)
+
+@Serializable
+data class ObehyHistorySegment(
+    val startLocationId: String,
+    val endLocationId: String,
+    val runs: Int = 0,
+    val onTimeShare: Double? = null,
+    val medianDelayMin: Int? = null,
+    val p90DelayS: Int? = null,
+)

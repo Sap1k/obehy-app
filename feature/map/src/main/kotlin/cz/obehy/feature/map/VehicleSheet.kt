@@ -81,6 +81,7 @@ import cz.obehy.core.ui.components.LiveMark
 import cz.obehy.core.ui.components.NoticeCard
 import cz.obehy.core.ui.components.StateMessage
 import cz.obehy.core.ui.components.trip.ConnectionsSection
+import cz.obehy.core.ui.components.trip.DelayHistorySection
 import cz.obehy.core.ui.components.trip.NotesSection
 import cz.obehy.core.ui.components.trip.Schedule
 import cz.obehy.core.ui.components.trip.TrainSection
@@ -272,7 +273,7 @@ internal fun VehicleSheet(
         Facts(selection, detail, estimated)
         when {
             detail != null -> {
-                Trip(detail, selection, sheetPeek)
+                Trip(detail, selection, state.historyVariant, actions::loadHistory, sheetPeek)
             }
 
             selection.failed -> {
@@ -392,6 +393,8 @@ private fun Note(
 private fun Trip(
     trip: TripDetail,
     selection: Selection,
+    historyVariant: String,
+    onHistory: () -> Unit,
     sheetPeek: SheetPeek,
     modifier: Modifier = Modifier,
 ) {
@@ -407,6 +410,10 @@ private fun Trip(
         trip.alerts.forEach { NoticeCard(it.title, text = it.text, severe = it.severe) }
         if (hasTrainSection(trip, selection.composition, positionFrom)) {
             TrainSection(trip, selection.composition, positionFrom = positionFrom)
+        }
+        // Only Oběhy keeps a history, and only of the trips it knows.
+        if (info != null) {
+            DelayHistorySection(selection.history, historyVariant, onReach = onHistory, onRetry = onHistory)
         }
         if (info?.notes?.isEmpty == false) NotesSection(info.notes)
         if (info?.connections?.isNotEmpty() == true) ConnectionsSection(info.connections)

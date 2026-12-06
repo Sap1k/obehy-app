@@ -110,7 +110,7 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 
 @Composable
-private fun Section(
+internal fun Section(
     title: String?,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
@@ -580,7 +580,7 @@ private fun CompositionRow(
 }
 
 @Composable
-private fun Caption(
+internal fun Caption(
     text: String,
     modifier: Modifier = Modifier,
 ) {
