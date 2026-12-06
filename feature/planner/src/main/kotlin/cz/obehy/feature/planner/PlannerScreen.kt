@@ -210,6 +210,14 @@ internal fun PlannerScreen(
                     state.query,
                     onOpenTrip,
                     onReplan = { onAction(PlannerAction.Replan) },
+                    swaps =
+                        RideSwaps(
+                            state.swapStyle,
+                            state.neighbours,
+                            onSwap = { index, swap -> onAction(PlannerAction.SwapRide(index, swap)) },
+                            onRetry = { onAction(PlannerAction.RetrySwaps) },
+                        ),
+                    onRestore = { onAction(PlannerAction.RestoreOriginal) },
                     Modifier.weight(1f),
                 )
             }
@@ -556,6 +564,8 @@ private fun DetailPane(
     query: JourneyQuery,
     onOpenTrip: (Leg.Transit) -> Unit,
     onReplan: () -> Unit,
+    swaps: RideSwaps,
+    onRestore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (open == null) {
@@ -564,13 +574,22 @@ private fun DetailPane(
         }
         return
     }
+    val scroll = rememberScrollState()
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.m),
     ) {
         RouteMap(open.itinerary.legs, Modifier.fillMaxWidth().height(ObehyTheme.sizes.heroMap), interactive = true)
         JourneySummary(open)
         JourneyBanner(open.itinerary, query.to?.label(), onReplan)
-        ItineraryTimeline(open.itinerary, query.from?.label(), query.to?.label(), onOpenTrip)
+        OriginalJourneyChip(open.original != null, onRestore)
+        ItineraryTimeline(
+            open.itinerary,
+            query.from?.label(),
+            query.to?.label(),
+            onOpenTrip,
+            swaps = swaps,
+            scroll = scroll,
+        )
     }
 }

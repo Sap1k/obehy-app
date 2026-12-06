@@ -13,6 +13,7 @@ import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.HistoryLoad
 import cz.obehy.core.model.TripDetail
 import cz.obehy.core.model.TripInfo
+import cz.obehy.core.model.TripRef
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -156,11 +157,26 @@ internal class TripViewModel
 
         /** The trip's past delays, once its history comes on screen; asked again after a failure. */
         fun loadHistory() {
-            val info = local.value.trip?.info ?: return
+            val trip = local.value.trip ?: return
+            val info = trip.info ?: return
             if (local.value.history is HistoryLoad.Loading || local.value.history is HistoryLoad.Loaded) return
             local.update { it.copy(history = HistoryLoad.Loading) }
+            // A trip a board named is ridden from the board's stop, so that's where its history starts
+            // too. Only Oběhy's own trips name their stops the way the history is asked for.
+            val boarding =
+                info.boardingLocationId
+                    ?: trip.boarded
+                        ?.first
+                        ?.takeIf { it > 0 && route.ref is TripRef.Obehy }
+                        ?.let {
+                            trip.stops
+                                .getOrNull(it)
+                                ?.call
+                                ?.stopId
+                        }
             viewModelScope.launch {
-                val load = trips.history(info).fold({ HistoryLoad.Loaded(it) }, { HistoryLoad.Failed })
+                val asked = info.copy(boardingLocationId = boarding)
+                val load = trips.history(asked).fold({ HistoryLoad.Loaded(it) }, { HistoryLoad.Failed })
                 local.update { it.copy(history = load) }
             }
         }
