@@ -243,8 +243,12 @@ internal fun MapScreen(
         BottomSheetScaffold(
             sheetContent = {
                 val motion = MaterialTheme.motionScheme
+                // Never as short as its peek, even while it grows in: a sheet no taller than its peek has
+                // no peek to rest at, and Material's sheet fails when it's sent to one.
+                val least = if (showing != null) peek + ObehyTheme.spacing.xl else 0.dp
                 AnimatedContent(
                     showing,
+                    Modifier.heightIn(min = least),
                     contentKey = { it?.key },
                     transitionSpec = {
                         (
