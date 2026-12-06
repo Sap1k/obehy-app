@@ -60,6 +60,9 @@ interface SavedStopStore {
         kind: SavedStopKind,
         providers: List<String>,
     )
+
+    /** Drops every [kind] stop, whichever provider's it is. */
+    suspend fun clearAll(kind: SavedStopKind)
 }
 
 @Entity(tableName = "saved_stop", primaryKeys = ["kind", "provider", "stop_id"])
@@ -111,6 +114,9 @@ internal interface SavedStopDao {
         kind: String,
         providers: List<String>,
     )
+
+    @Query("DELETE FROM saved_stop WHERE kind = :kind")
+    suspend fun clearAll(kind: String)
 }
 
 @Singleton
@@ -160,6 +166,8 @@ internal class RoomSavedStopStore
             kind: SavedStopKind,
             providers: List<String>,
         ) = dao.clear(kind.name, providers)
+
+        override suspend fun clearAll(kind: SavedStopKind) = dao.clearAll(kind.name)
     }
 
 /** A stop from the table, or null when a later version's source isn't known here. */

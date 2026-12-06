@@ -104,11 +104,7 @@ internal class FollowNotifier
             } else {
                 builder
                     .setProgress(bar.seconds, bar.done, false)
-                    .setStyle(
-                        NotificationCompat.BigTextStyle().bigText(
-                            (listOfNotNull(content.text) + content.steps).joinToString("\n"),
-                        ),
-                    )
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(content.opened))
             }
             return builder.build()
         }

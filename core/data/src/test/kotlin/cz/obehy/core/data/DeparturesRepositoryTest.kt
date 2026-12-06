@@ -214,6 +214,23 @@ class DeparturesRepositoryTest {
             assertEquals(emptyList<BoardStop>(), departures.recents.first())
             assertEquals(1, departures.favourites.first().size)
         }
+
+    @Test
+    fun `forgetting recents takes every mode's, and keeps favourites`() =
+        runTest {
+            settings.setMode(AppMode.Obehy)
+            departures.setFavourite(hub, true, at)
+            departures.opened(hub.copy(id = "halt"), at)
+            settings.setMode(AppMode.MotisOnly)
+            departures.opened(hub.copy(source = BoardSource.Motis, id = "abroad"), at)
+
+            departures.forgetRecents()
+
+            assertEquals(emptyList<BoardStop>(), departures.recents.first())
+            settings.setMode(AppMode.Obehy)
+            assertEquals(emptyList<BoardStop>(), departures.recents.first())
+            assertEquals(1, departures.favourites.first().size)
+        }
 }
 
 internal class FakeStopStore : SavedStopStore {
@@ -262,5 +279,9 @@ internal class FakeStopStore : SavedStopStore {
         providers: List<String>,
     ) {
         rows.value = rows.value.filterNot { it.kind == kind && it.provider in providers }
+    }
+
+    override suspend fun clearAll(kind: SavedStopKind) {
+        rows.value = rows.value.filterNot { it.kind == kind }
     }
 }

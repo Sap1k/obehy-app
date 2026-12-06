@@ -140,6 +140,10 @@ internal class MemoryStops : SavedStopStore {
     ) {
         rows.value = rows.value.filterNot { it.kind == kind && it.provider in providers }
     }
+
+    override suspend fun clearAll(kind: SavedStopKind) {
+        rows.value = rows.value.filterNot { it.kind == kind }
+    }
 }
 
 internal class FakeLocation : LocationRepository {

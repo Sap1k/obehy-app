@@ -95,6 +95,9 @@ class DeparturesRepository
 
         suspend fun clearRecents() = store.clear(SavedStopKind.Recent, providers(settings.current()))
 
+        /** Forgets every board opened, in whichever mode: what Settings' clearing of the history does. */
+        suspend fun forgetRecents() = store.clearAll(SavedStopKind.Recent)
+
         /**
          * Stops matching [text]. Oběhy's come first, the bigger ones before the smaller (its search
          * has no order of its own beyond the name); beside Transitous, the stops abroad follow.

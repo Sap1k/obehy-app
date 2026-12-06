@@ -5,12 +5,14 @@ import cz.obehy.core.model.Leg
 import cz.obehy.core.model.Mode
 import cz.obehy.core.model.StopCall
 import cz.obehy.core.model.TimePoint
+import cz.obehy.core.ui.components.share.ShareCardText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import java.util.TimeZone
 
 class ShareTextTest {
     private val prague = ZoneId.of("Europe/Prague")
@@ -95,6 +97,68 @@ class ShareTextTest {
             Walk 8 min → Zelný trh
             """.trimIndent(),
             text,
+        )
+    }
+
+    @Test
+    fun `a calendar event is the journey's instants, whatever zone the phone is in`() {
+        val device = TimeZone.getDefault()
+        try {
+            val events =
+                listOf("GMT", "Europe/Prague", "America/Los_Angeles", "Asia/Tokyo").map { zone ->
+                    TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                    calendarEvent(shared(JOURNEY, "Praha", "Brno", ZoneId.of(zone)))
+                }
+            events.forEach { event ->
+                // 08:17 and 11:02 in Prague in winter, as expected now: the first ride runs 5 min late.
+                assertEquals(Instant.parse("2026-12-07T07:17:00Z").toEpochMilli(), event.beginMillis)
+                assertEquals(Instant.parse("2026-12-07T10:02:00Z").toEpochMilli(), event.endMillis)
+                assertEquals("Praha → Brno", event.title)
+                assertEquals("Praha hl.n.", event.location)
+            }
+            // What it says is written on the reader's clock, the one their calendar shows the event on.
+            assertEquals(
+                journeyShareText(JOURNEY, "Praha", "Brno", words(""), Locale.UK, prague),
+                events[1].description,
+            )
+            assertEquals(true, events[0].description.contains("07:17 → 10:02"))
+        } finally {
+            TimeZone.setDefault(device)
+        }
+    }
+
+    @Test
+    fun `a calendar event is at the stop where the journey is boarded, or where it starts on foot`() {
+        val walkFirst =
+            Itinerary(
+                listOf(
+                    walk("START", "Anděl", "07:50", "07:56"),
+                    ride("9", "Spojovací", "Anděl", "07:56", "Hlavní nádraží", "08:08"),
+                ),
+                transfers = 0,
+            )
+        assertEquals("Anděl", calendarEvent(shared(walkFirst, "My location", "Hlavní nádraží", prague)).location)
+        val onFoot = Itinerary(listOf(walk("START", "END", "07:50", "07:56")), transfers = 0)
+        val event = calendarEvent(shared(onFoot, "Anděl", "Smíchov", prague))
+        assertEquals("Anděl", event.location)
+        assertEquals(Instant.parse("2026-12-07T06:50:00Z").toEpochMilli(), event.beginMillis)
+        assertEquals(Instant.parse("2026-12-07T06:56:00Z").toEpochMilli(), event.endMillis)
+    }
+
+    private fun shared(
+        itinerary: Itinerary,
+        from: String,
+        to: String,
+        zone: ZoneId,
+    ): SharedJourney {
+        val words = words("")
+        return SharedJourney(
+            itinerary,
+            from,
+            to,
+            title = words.journey.format(Locale.UK, from, to),
+            text = journeyShareText(itinerary, from, to, words, Locale.UK, zone),
+            card = ShareCardText(from, to, date = "", duration = "", changes = "", notes = emptyMap()),
         )
     }
 

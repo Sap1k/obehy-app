@@ -112,23 +112,46 @@ internal fun Context.shareText(journey: SharedJourney) {
 }
 
 /**
+ * [journey] as an event for a calendar: from when it leaves to when it arrives, as they're
+ * expected now, at the stop where it's boarded. The times are instants (milliseconds since 1970
+ * UTC), so the event lands at the right moment whatever zone the phone or the calendar is in.
+ */
+internal data class CalendarEvent(
+    val title: String,
+    val beginMillis: Long,
+    val endMillis: Long,
+    val location: String,
+    val description: String,
+)
+
+internal fun calendarEvent(journey: SharedJourney): CalendarEvent {
+    val itinerary = journey.itinerary
+    return CalendarEvent(
+        title = journey.title,
+        beginMillis = itinerary.start.expected.toEpochMilli(),
+        endMillis = itinerary.end.expected.toEpochMilli(),
+        location =
+            itinerary.rides
+                .firstOrNull()
+                ?.from
+                ?.name ?: journey.from,
+        description = journey.text,
+    )
+}
+
+/**
  * Puts [journey] into a new event of the phone's calendar app, for the user to save there: no
  * permission needed. False when there's no calendar app.
  */
 internal fun Context.addToCalendar(journey: SharedJourney): Boolean {
-    val itinerary = journey.itinerary
-    val boarding =
-        itinerary.rides
-            .firstOrNull()
-            ?.from
-            ?.name ?: journey.from
+    val event = calendarEvent(journey)
     val insert =
         Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
-            .putExtra(CalendarContract.Events.TITLE, journey.title)
-            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, itinerary.start.expected.toEpochMilli())
-            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, itinerary.end.expected.toEpochMilli())
-            .putExtra(CalendarContract.Events.EVENT_LOCATION, boarding)
-            .putExtra(CalendarContract.Events.DESCRIPTION, journey.text)
+            .putExtra(CalendarContract.Events.TITLE, event.title)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMillis)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endMillis)
+            .putExtra(CalendarContract.Events.EVENT_LOCATION, event.location)
+            .putExtra(CalendarContract.Events.DESCRIPTION, event.description)
     return try {
         startActivity(insert)
         true

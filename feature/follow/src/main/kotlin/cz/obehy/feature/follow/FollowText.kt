@@ -71,6 +71,12 @@ internal data class FollowContent(
 )
 
 /**
+ * The notification opened out where Android has no journey bar to draw (before 16): what the title
+ * leads to, then the steps still ahead, a line each.
+ */
+internal val FollowContent.opened: String get() = (listOfNotNull(text) + steps).joinToString("\n")
+
+/**
  * Since when a followed journey's times stand, when that's too long ago to pass over in silence:
  * they were [fetchedAt], are asked for again every [every], and two askings in a row have gone
  * unanswered by [now] (no connection, or the server is down). Null while they're fresh.

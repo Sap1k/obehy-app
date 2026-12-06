@@ -2,6 +2,7 @@ package cz.obehy.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.obehy.core.data.DeparturesRepository
 import cz.obehy.core.data.SearchHistoryRepository
 import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.model.AppMode
@@ -22,6 +23,7 @@ class SetupViewModel
     constructor(
         private val settings: SettingsRepository,
         private val history: SearchHistoryRepository,
+        private val departures: DeparturesRepository,
     ) : ViewModel() {
         val state: StateFlow<AppSettings> =
             settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -41,8 +43,16 @@ class SetupViewModel
             viewModelScope.launch { settings.setVariant(experiment, variant) }
         }
 
+        /**
+         * Forgets what was looked for: journey searches (recent places, suggested journeys) and the
+         * stops whose boards were opened. What the user kept on purpose stays: saved journeys,
+         * pinned routes and favourite stops.
+         */
         fun clearHistory() {
-            viewModelScope.launch { history.clear() }
+            viewModelScope.launch {
+                history.clear()
+                departures.forgetRecents()
+            }
         }
 
         /** Ends onboarding; the app then shows its main screens. */

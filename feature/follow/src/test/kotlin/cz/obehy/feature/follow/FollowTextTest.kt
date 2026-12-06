@@ -86,6 +86,24 @@ class FollowTextTest {
     }
 
     @Test
+    fun `opened out before Android 16 it is what the title leads to, then the steps, a line each`() {
+        assertEquals(
+            """
+            Tram 22 from Náměstí Míru at 09:15, platform A
+            09:10 Walk 5 min
+            09:15 Tram 22 → Malostranská 09:34
+            09:34 Walk 2 min
+            09:36 Tram 18 → Lotyšská 09:45
+            09:45 Walk 11 min
+            """.trimIndent(),
+            told("08:00:00").opened,
+        )
+        // On the last walk there's one step left; at the end, only where one has arrived.
+        assertEquals("Arrive 09:56\n09:45 Walk 11 min", told("08:50:00").opened)
+        assertEquals("Dejvická", told("09:00:00").opened)
+    }
+
+    @Test
     fun `on the way to the first stop it names the stop and the ride`() {
         val english = told("08:12:00")
         assertEquals("Walk to Náměstí Míru\nTram 22 at 09:15, platform A", english.lines())

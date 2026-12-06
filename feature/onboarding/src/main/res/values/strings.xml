@@ -53,7 +53,7 @@
     <string name="history_body">Past searches are kept on this phone only. They are how we suggest journeys.</string>
     <string name="history_clear">Clear search history</string>
     <string name="history_clear_title">Clear your search history?</string>
-    <string name="history_clear_body">Recent places and suggested journeys will start over. You can’t undo this.</string>
+    <string name="history_clear_body">Recent places, recent stops and suggested journeys will start over. Saved journeys and favourites stay. You can’t undo this.</string>
     <string name="history_clear_confirm">Clear</string>
     <string name="history_clear_cancel">Keep it</string>
     <string name="history_cleared">Search history cleared.</string>
