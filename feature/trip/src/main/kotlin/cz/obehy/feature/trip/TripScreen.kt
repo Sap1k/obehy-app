@@ -153,8 +153,10 @@ internal fun TripMapDestination(
     val trip = state.trip
     val view by tripView(trip, state.following)
     if (trip == null) {
+        // Back after the app was killed, the trip is on its way again: only one that won't come has no map.
         val back by rememberUpdatedState(onBack)
-        LaunchedEffect(Unit) { back() }
+        if (state.failed) LaunchedEffect(Unit) { back() }
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer))
         return
     }
     SharedBounds(mapKey(state), Modifier.fillMaxSize()) {

@@ -81,15 +81,30 @@ fun BoardSwitch(
     }
 }
 
-/** More rows, after the last shown; a loading indicator in it while they come. */
+/**
+ * More rows, after the last shown; a loading indicator in it while they come. When they [failed]
+ * to, a quiet word says so over it, and it asks again.
+ */
 @Composable
 fun LaterButton(
     arrivals: Boolean,
     loading: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    failed: Boolean = false,
 ) {
-    Box(modifier.fillMaxWidth(), Alignment.Center) {
+    Column(
+        modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (failed && !loading) {
+            Text(
+                stringResource(R.string.board_more_failed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         FilledTonalButton(onClick = onClick, shapes = ButtonDefaults.shapes(), enabled = !loading) {
             if (loading) {
                 LoadingIndicator(Modifier.size(ButtonDefaults.IconSize))

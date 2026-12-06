@@ -113,6 +113,36 @@ class BoardViewModelTest {
         }
 
     @Test
+    fun `later rows that fail to come say so, and come when asked again`() =
+        runTest(dispatcher) {
+            backend.settings.setMode(AppMode.Obehy)
+            val model = model()
+
+            works = false
+            model.later()
+            advanceUntilIdle()
+
+            assertTrue(model.state.value.moreFailed)
+            assertFalse(model.state.value.loadingMore)
+            assertEquals(
+                listOf("9", "22", "B"),
+                model.state.value.rows
+                    .map { it.line },
+            )
+
+            works = true
+            model.later()
+            advanceUntilIdle()
+
+            assertFalse(model.state.value.moreFailed)
+            assertEquals(
+                listOf("9", "22", "B", "176"),
+                model.state.value.rows
+                    .map { it.line },
+            )
+        }
+
+    @Test
     fun `later rows join the board, each once`() =
         runTest(dispatcher) {
             backend.settings.setMode(AppMode.Obehy)

@@ -80,7 +80,11 @@ internal fun StopSheet(
 
             board != null -> {
                 Rows(board, stop.side, sheetPeek, onOpen = actions::selectTrip)
-                if (board.next != null) LaterButton(arrivals, stop.loadingMore, actions::moreBoard)
+                if (board.next !=
+                    null
+                ) {
+                    LaterButton(arrivals, stop.loadingMore, actions::moreBoard, failed = stop.moreFailed)
+                }
             }
 
             stop.failed -> {

@@ -7,4 +7,5 @@
     <string name="board_departure_in">za %d min</string>
     <string name="board_departure_now">teď</string>
     <string name="board_cancelled">Zrušeno</string>
+    <string name="board_more_failed">Další se nepodařilo načíst</string>
 </resources>

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import cz.obehy.core.model.LatLon
@@ -771,6 +772,7 @@ private fun CameraRequests(
             null -> {
                 following.value = false
                 asks.none()
+                state.dropPadding()
             }
 
             is LiveCamera.Show -> {
@@ -825,6 +827,19 @@ private fun CameraRequests(
             }
         }
     }
+}
+
+/**
+ * Lets go of the room an ask kept clear for what lay over the map, without moving what the map
+ * shows. Left in place, the map's middle stays off-centre once the sheet has gone: pinching zooms
+ * about the wrong point, and what counts as in view isn't what's seen.
+ */
+private suspend fun MapState.dropPadding() {
+    val now = cameraPosition
+    if (now.padding == DpPadding.Zero) return
+    val size = awaitViewport().size
+    val middle = runCatching { positionFromScreenLocation(DpOffset(size.width / 2, size.height / 2)) }.getOrNull()
+    setCameraPosition(now.copy(center = middle ?: now.center, padding = DpPadding.Zero))
 }
 
 /**

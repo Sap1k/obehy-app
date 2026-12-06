@@ -32,6 +32,8 @@ internal data class BoardState(
     /** The user pulled for fresh rows and they're on their way. */
     val refreshing: Boolean = false,
     val loadingMore: Boolean = false,
+    /** The rows after the last were asked for and didn't come. */
+    val moreFailed: Boolean = false,
     /** The kinds of transport picked; none: all of them. */
     val modes: Set<MapMode> = emptySet(),
     /** The platform or stand picked; null: all of them. */
@@ -117,7 +119,7 @@ internal class BoardViewModel
         /** The board from its start, in place of whatever is shown. */
         fun load() {
             loading?.cancel()
-            local.update { it.copy(failed = false, loadingMore = false) }
+            local.update { it.copy(failed = false, loadingMore = false, moreFailed = false) }
             loading =
                 viewModelScope.launch {
                     val asked = local.value
@@ -194,7 +196,7 @@ internal class BoardViewModel
                 start?.let(::startAt)
                 return
             }
-            local.update { it.copy(loadingMore = true) }
+            local.update { it.copy(loadingMore = true, moreFailed = false) }
             loading =
                 viewModelScope.launch {
                     val now = local.value
@@ -217,7 +219,7 @@ internal class BoardViewModel
                                     until = it.until,
                                 )
                             }
-                        state.copy(board = joined?.tidy() ?: shown, loadingMore = false)
+                        state.copy(board = joined?.tidy() ?: shown, loadingMore = false, moreFailed = more == null)
                     }
                 }
         }

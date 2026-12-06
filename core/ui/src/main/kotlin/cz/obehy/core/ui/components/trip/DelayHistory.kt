@@ -2,6 +2,7 @@ package cz.obehy.core.ui.components.trip
 
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -115,6 +116,21 @@ fun DelayHistorySection(
             if (waiting && it.isAttached && !it.boundsInWindow().isEmpty) reach()
         },
     ) {
+        // It comes while the screen is being read: what's under it is pushed down gently, not at once.
+        Box(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+            DelayHistoryBody(load, variant, onRetry)
+        }
+    }
+}
+
+@Composable
+private fun DelayHistoryBody(
+    load: HistoryLoad,
+    variant: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
         when (load) {
             HistoryLoad.NotAsked, HistoryLoad.Loading -> {
                 LinearWavyProgressIndicator(Modifier.fillMaxWidth())

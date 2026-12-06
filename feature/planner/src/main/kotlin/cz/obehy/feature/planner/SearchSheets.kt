@@ -41,6 +41,7 @@ import androidx.compose.material3.TimePickerDisplayMode
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -87,7 +88,12 @@ internal fun TimeSheet(
     var picking by rememberSaveable { mutableStateOf<Picker?>(null) }
     val motion = MaterialTheme.motionScheme
 
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+    // All of it at once: on a low screen half a sheet would leave its Done button out of sight.
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = modifier,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(
             Modifier.padding(horizontal = ObehyTheme.spacing.xl).padding(bottom = ObehyTheme.spacing.xl),
             verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.l),

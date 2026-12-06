@@ -81,6 +81,8 @@ internal data class StopState(
     val failed: Boolean = false,
     val side: BoardSide = BoardSide.Departures,
     val loadingMore: Boolean = false,
+    /** The rows after the last were asked for and didn't come. */
+    val moreFailed: Boolean = false,
 )
 
 internal data class MapUiState(
@@ -397,7 +399,18 @@ internal class MapViewModel
 
         override fun showBoard(side: BoardSide) {
             val open = local.value.stop?.takeIf { it.side != side } ?: return
-            update { it.copy(stop = open.copy(board = null, failed = false, side = side, loadingMore = false)) }
+            update {
+                it.copy(
+                    stop =
+                        open.copy(
+                            board = null,
+                            failed = false,
+                            side = side,
+                            loadingMore = false,
+                            moreFailed = false,
+                        ),
+                )
+            }
             loadBoard(open.stop)
         }
 
@@ -406,7 +419,7 @@ internal class MapViewModel
             val board = open.board ?: return
             val cursor = board.next ?: return
             if (open.loadingMore) return
-            update { it.copy(stop = open.copy(loadingMore = true)) }
+            update { it.copy(stop = open.copy(loadingMore = true, moreFailed = false)) }
             viewModelScope.launch {
                 val more =
                     runCatchingNotCancelled {
@@ -430,7 +443,7 @@ internal class MapViewModel
                                 next = it.next,
                             )
                         }
-                    state.copy(stop = was.copy(board = joined ?: shown, loadingMore = false))
+                    state.copy(stop = was.copy(board = joined ?: shown, loadingMore = false, moreFailed = more == null))
                 }
             }
         }

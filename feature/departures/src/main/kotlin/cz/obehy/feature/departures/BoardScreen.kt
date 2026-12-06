@@ -293,7 +293,13 @@ private fun LazyListScope.body(
     }
     if (board != null && board.departures.isNotEmpty() && state.hasLater) {
         item(key = "later") {
-            LaterButton(arrivals, state.loadingMore, actions::later, Modifier.padding(top = ObehyTheme.spacing.m))
+            LaterButton(
+                arrivals,
+                state.loadingMore,
+                actions::later,
+                Modifier.padding(top = ObehyTheme.spacing.m),
+                failed = state.moreFailed,
+            )
         }
     }
 }
