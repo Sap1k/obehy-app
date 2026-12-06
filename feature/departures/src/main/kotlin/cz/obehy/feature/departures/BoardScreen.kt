@@ -38,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -178,7 +180,16 @@ internal fun BoardScreen(
         scrollable = false,
         verticalArrangement = Arrangement.Top,
         actions = {
-            IconButton(onClick = actions::toggleFavourite, shapes = IconButtonDefaults.shapes()) {
+            val haptics = LocalHapticFeedback.current
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(
+                        if (state.favourite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                    )
+                    actions.toggleFavourite()
+                },
+                shapes = IconButtonDefaults.shapes(),
+            ) {
                 Icon(
                     if (state.favourite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                     contentDescription =

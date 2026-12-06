@@ -44,6 +44,14 @@ internal class SheetPeek {
     /** Room left under the marked part, the navigation bar the sheet runs under included. */
     internal var below: Dp = 0.dp
 
+    /**
+     * How much of the sheet's foot lies behind the navigation bar (beside a rail; none above the
+     * app's own bottom bar). What follows the marked part keeps this far from it, or its top would
+     * show behind the bar as a sliver.
+     */
+    var bar: Dp by mutableStateOf(0.dp)
+        internal set
+
     private var frame: LayoutCoordinates? = null
     private var marked: LayoutCoordinates? = null
     private var marking = false

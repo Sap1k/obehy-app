@@ -389,6 +389,27 @@ class PlannerViewModelTest {
         }
 
     @Test
+    fun `journeys from another server go, the search stays to be run again`() =
+        runTest(dispatcher) {
+            val (vm, settings) = viewModel()
+            settings.setMode(AppMode.Obehy)
+            advanceUntilIdle()
+            vm.fill()
+            vm.act(PlannerAction.Search)
+            advanceUntilIdle()
+            val picked = (vm.state.value.results as Results.Loaded).itineraries.first()
+            vm.act(PlannerAction.Select(picked))
+            val query = vm.state.value.query
+
+            settings.setMode(AppMode.TransitousEnriched)
+            advanceUntilIdle()
+
+            assertEquals(Results.Idle, vm.state.value.results)
+            assertEquals(null, vm.state.value.open)
+            assertEquals(query, vm.state.value.query)
+        }
+
+    @Test
     fun `nearby stops are only for the start`() =
         runTest(dispatcher) {
             allowLocation()

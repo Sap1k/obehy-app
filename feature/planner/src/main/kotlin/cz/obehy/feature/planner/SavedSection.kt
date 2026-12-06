@@ -252,11 +252,15 @@ internal fun JourneyActions(
     following: Boolean? = null,
     onFollow: () -> Unit = {},
 ) {
+    val haptics = LocalHapticFeedback.current
     Row(modifier) {
         if (following != null) FollowButton(following, onFollow)
         FilledIconToggleButton(
             saved,
-            { onSave() },
+            {
+                haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                onSave()
+            },
             shapes = IconButtonDefaults.toggleableShapes(),
             colors =
                 IconButtonDefaults.filledIconToggleButtonColors(
@@ -284,7 +288,15 @@ internal fun PinButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier, shapes = IconButtonDefaults.shapes()) {
+    val haptics = LocalHapticFeedback.current
+    IconButton(
+        onClick = {
+            haptics.performHapticFeedback(if (pinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+            onClick()
+        },
+        modifier = modifier,
+        shapes = IconButtonDefaults.shapes(),
+    ) {
         Icon(
             if (pinned) Icons.Rounded.Star else Icons.Rounded.StarBorder,
             contentDescription = stringResource(if (pinned) R.string.unpin_route else R.string.pin_route),

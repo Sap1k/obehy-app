@@ -359,10 +359,15 @@ class PlannerViewModel
             }
             viewModelScope.launch { location.allowed.collect { startFromHere() } }
             viewModelScope.launch {
-                // Stop IDs mean nothing to another server.
+                // Stop IDs mean nothing to another server, and it can't look up journeys it didn't
+                // plan: left on screen they'd soon say they're no longer in the timetable. The
+                // search stays as it was typed, to be run again.
                 settings.settings.map { it.routingServer }.distinctUntilChanged().drop(1).collect {
                     preloadJob?.cancel()
                     preloaded = null
+                    searchJob?.cancel()
+                    refreshJob?.cancel()
+                    local.update { it.copy(results = Results.Idle, open = null, alternatives = null) }
                 }
             }
             viewModelScope.launch {

@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -173,13 +175,14 @@ internal fun SheetFrame(
     // The peek ends a little below what it shows, above the navigation bar where the sheet runs
     // under it: beside a rail it does, above the app's own bottom bar it doesn't.
     var consumed by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }
-    val below =
-        peekGap +
-            WindowInsets.navigationBars
-                .exclude(consumed)
-                .asPaddingValues()
-                .calculateBottomPadding()
+    val bar =
+        WindowInsets.navigationBars
+            .exclude(consumed)
+            .asPaddingValues()
+            .calculateBottomPadding()
+    val below = peekGap + bar
     SideEffect {
+        sheetPeek?.bar = bar
         sheetPeek?.scroll = scroll
         sheetPeek?.density = density
         sheetPeek?.below = below
@@ -418,7 +421,12 @@ private fun Trip(
             ?.takeIf { it.isNotEmpty() }
             ?.joinToString(", ")
     Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.l)) {
-        Stops(trip, key = selection.trip, sheetPeek)
+        Column {
+            Stops(trip, key = selection.trip, sheetPeek)
+            // Where the sheet runs under the navigation bar (beside a rail), the peek ends that much
+            // lower: what follows the stops starts below it, not as a sliver behind the bar.
+            Spacer(Modifier.height(sheetPeek.bar))
+        }
         trip.alerts.forEach { NoticeCard(it.title, text = it.text, severe = it.severe) }
         if (hasTrainSection(trip, selection.composition, positionFrom)) {
             TrainSection(trip, selection.composition, positionFrom = positionFrom)
