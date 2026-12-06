@@ -26,6 +26,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -740,7 +743,12 @@ private fun ViewportReports(
     }
 }
 
-/** Moves the camera for each new [camera] ask; following glides along with the vehicle. */
+/**
+ * Moves the camera for each new [camera] ask; following glides along with the vehicle. An ask to
+ * show or fit something is answered once: it's answered again, for the room now left by what lies
+ * over the map, only while the map still looks where the ask put it. Once the user has moved the
+ * map, or come back to it on its screen, an old ask doesn't pull it back.
+ */
 @Composable
 private fun CameraRequests(
     state: MapState,
@@ -754,14 +762,20 @@ private fun CameraRequests(
     val padding = DpPadding(left = side, top = topInset, right = side, bottom = bottomInset)
     val fitMargin = ObehyTheme.spacing.xxl
     val following = remember { mutableStateOf(false) }
+    val asks = rememberSaveable(saver = CameraAsks.Saver) { CameraAsks() }
+    LaunchedEffect(state) {
+        snapshotFlow { state.cameraMoveReason }.collect { if (it is CameraMoveReason.Gesture) asks.movedByHand() }
+    }
     LaunchedEffect(state, camera, bottomInset, topInset) {
         when (camera) {
             null -> {
                 following.value = false
+                asks.none()
             }
 
             is LiveCamera.Show -> {
                 following.value = false
+                if (!asks.answers(camera.request)) return@LaunchedEffect
                 state.animateCamera(
                     CameraUpdate(
                         center = Position(camera.at.lon, camera.at.lat),
@@ -774,7 +788,7 @@ private fun CameraRequests(
 
             is LiveCamera.Fit -> {
                 following.value = false
-                if (camera.points.isEmpty()) return@LaunchedEffect
+                if (camera.points.isEmpty() || !asks.answers(camera.request)) return@LaunchedEffect
                 val box =
                     BoundingBox(
                         camera.points.minOf { it.lon },
@@ -795,6 +809,7 @@ private fun CameraRequests(
             is LiveCamera.Follow -> {
                 val steady = following.value
                 following.value = true
+                asks.none()
                 state.animateCamera(
                     CameraUpdate(
                         center = Position(camera.at.lon, camera.at.lat),
@@ -809,6 +824,45 @@ private fun CameraRequests(
                 )
             }
         }
+    }
+}
+
+/**
+ * Which ask to show or fit something the camera last answered, and whether the map is still where
+ * that put it. Kept with the map's own view when its screen is left and come back to.
+ */
+internal class CameraAsks(
+    private var answered: Int? = null,
+    private var held: Boolean = false,
+) {
+    /**
+     * Whether to move the camera for ask [request] now: a new ask always, the one already answered
+     * only while the map is still held where it put it (the room around it has changed).
+     */
+    fun answers(request: Int): Boolean {
+        if (request == answered) return held
+        answered = request
+        held = true
+        return true
+    }
+
+    /** The user moved the map: it's theirs until the next ask. */
+    fun movedByHand() {
+        held = false
+    }
+
+    /** Nothing is asked for any more. */
+    fun none() {
+        answered = null
+        held = false
+    }
+
+    companion object {
+        val Saver: Saver<CameraAsks, Any> =
+            listSaver(
+                save = { listOf(it.answered, it.held) },
+                restore = { CameraAsks(it[0] as Int?, it[1] as Boolean) },
+            )
     }
 }
 

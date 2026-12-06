@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -222,7 +223,17 @@ fun RouteMap(
                 if (waitsForDrawing) state.events.first { it is MapEvent.Idle }
                 drawn = true
             }
-            MovingCamera(state, framing, opening, drawn, onGesture, points, DpSize(maxWidth, maxHeight), glideMillis)
+            MovingCamera(
+                state,
+                framing,
+                opening,
+                camera,
+                drawn,
+                onGesture,
+                points,
+                DpSize(maxWidth, maxHeight),
+                glideMillis,
+            )
         }
         val picturing = lastStill?.takeUnless { interactive || (live && drawn) }
         if (picturing != null) {
@@ -291,12 +302,19 @@ private const val FOLLOW_ZOOM_FAST = 12.0
 /** How long the camera takes to go from one framing to another. */
 private val REFRAME_TIME = 800.milliseconds
 
-/** Moves [state]'s camera to each new [framing] once the map is [drawn], and reports the user's own moves. */
+/**
+ * Keeps [state]'s camera on [framing] once the map is [drawn], and reports the user's own moves.
+ * The map was made to open on [opening], at [openingCamera]. Where it belongs can change under it
+ * (another framing, the route's points arriving, the map's size), and each time it goes there as
+ * [cameraMove] says. A map that comes back with its screen comes back looking wherever it last did,
+ * so it's first put where it opens, unless that view was the user's own.
+ */
 @Composable
 private fun MovingCamera(
     state: MapState,
     framing: MapFraming,
     opening: MapFraming,
+    openingCamera: CameraPosition,
     drawn: Boolean,
     onGesture: () -> Unit,
     points: List<LatLon>,
@@ -304,22 +322,97 @@ private fun MovingCamera(
     glideMillis: Int,
 ) {
     val gesture by rememberUpdatedState(onGesture)
-    LaunchedEffect(state) {
-        snapshotFlow { state.cameraMoveReason }.collect { if (it is CameraMoveReason.Gesture) gesture() }
+    var byHand by rememberSaveable { mutableStateOf(false) }
+    val placed = remember(state) { Placed(openingCamera, opening, points) }
+    DisposableEffect(state) {
+        if (!byHand && state.cameraPosition != openingCamera) state.setCameraPosition(openingCamera)
+        onDispose {}
     }
-    val placed = remember { arrayOf(opening) }
-    LaunchedEffect(state, framing, drawn) {
-        val from = placed[0]
-        if (!drawn || framing == from) return@LaunchedEffect
-        placed[0] = framing
-        val target = framing.camera(points, size.width.value, size.height.value)
-        val steady = framing is MapFraming.Follow && from is MapFraming.Follow
-        val animation =
-            CameraAnimation.Ease(CameraAnimation.Ease.Standard) {
-                duration = if (steady) glideMillis.milliseconds else REFRAME_TIME
-                if (steady) easing = CubicBezier.Linear
+    LaunchedEffect(state) {
+        snapshotFlow { state.cameraMoveReason }.collect {
+            if (it is CameraMoveReason.Gesture) {
+                byHand = true
+                gesture()
             }
-        state.animateCamera(CameraUpdate(center = target.center, zoom = target.zoom), animation)
+        }
+    }
+    val target = remember(framing, points, size) { framing.camera(points, size.width.value, size.height.value) }
+    LaunchedEffect(state, target, drawn) {
+        if (!drawn) return@LaunchedEffect
+        val move = cameraMove(placed, Placed(target, framing, points), byHand)
+        placed.camera = target
+        placed.framing = framing
+        placed.route = points
+        when (move) {
+            CameraMove.Stay -> {
+                Unit
+            }
+
+            CameraMove.Jump -> {
+                state.setCameraPosition(target)
+            }
+
+            CameraMove.Reframe, CameraMove.Glide -> {
+                val steady = move == CameraMove.Glide
+                // Another view was asked for: the map is the app's to move again.
+                if (!steady) byHand = false
+                val animation =
+                    CameraAnimation.Ease(CameraAnimation.Ease.Standard) {
+                        duration = if (steady) glideMillis.milliseconds else REFRAME_TIME
+                        if (steady) easing = CubicBezier.Linear
+                    }
+                state.animateCamera(CameraUpdate(center = target.center, zoom = target.zoom), animation)
+            }
+        }
+    }
+}
+
+/** Where a live map was last put: its [camera], for which [framing] of which [route]. */
+internal class Placed(
+    var camera: CameraPosition,
+    var framing: MapFraming,
+    var route: List<LatLon>,
+)
+
+/** How a live map's camera gets to where it belongs now. */
+internal enum class CameraMove {
+    /** It's there, or where the user put it, which is theirs to keep. */
+    Stay,
+
+    /** At once: the same view in a map of another size. */
+    Jump,
+
+    /** Eased over to another view. */
+    Reframe,
+
+    /** Carried along at the vehicle's own pace. */
+    Glide,
+}
+
+/**
+ * How a map last [placed] gets to [wanted], when the user moved it last ([byHand]) or it was put
+ * there. Hands that take a map off the vehicle it follows leave it where they put it, rather than
+ * have it fly back to all of the route.
+ */
+internal fun cameraMove(
+    placed: Placed,
+    wanted: Placed,
+    byHand: Boolean,
+): CameraMove {
+    val wasFollowing = placed.framing is MapFraming.Follow
+    val follows = wanted.framing is MapFraming.Follow
+    val sameView = wanted.framing == placed.framing && wanted.route == placed.route
+    return when {
+        wanted.camera == placed.camera -> CameraMove.Stay
+
+        byHand && wasFollowing && !follows -> CameraMove.Stay
+
+        sameView -> if (byHand) CameraMove.Stay else CameraMove.Jump
+
+        // Hands on a map that follows: it's about to be told to stop, and doesn't pull against them.
+        wasFollowing && follows -> if (byHand) CameraMove.Stay else CameraMove.Glide
+
+        else -> CameraMove.Reframe
     }
 }
 

@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +92,9 @@ fun ObehyHeroScreen(
             val strip = heroStripHeight()
             val overlap = ObehyTheme.spacing.xl
             val density = LocalDensity.current
-            var headerHeight by remember { mutableIntStateOf(0) }
+            // Kept with the scroll: coming back, the content is laid out under a header of the height
+            // it had, or a screen left scrolled to its end would come back short of where it was.
+            var headerHeight by rememberSaveable { mutableIntStateOf(0) }
             val range = with(density) { (full - strip).toPx() }
             val shrunk = remember(scroll, range) { { (scroll.value / range).coerceIn(0f, 1f) } }
             val sheetAt = with(density) { (full - overlap).toPx() }
