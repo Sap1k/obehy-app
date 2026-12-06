@@ -2,7 +2,7 @@
 <resources>
     <string name="history_title">Delay history</string>
     <string name="history_none">No past runs recorded yet.</string>
-    <string name="history_failed">The history didn\'t load.</string>
+    <string name="history_failed">The history didn’t load.</string>
     <string name="history_retry">Try again</string>
     <string name="history_stretch">%1$s → %2$s</string>
     <plurals name="history_runs">

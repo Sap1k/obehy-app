@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -150,7 +152,8 @@ internal fun SheetTop(
  * A sheet: its [top] stays put while the rest scrolls. The whole of it is at least a little
  * taller than its [peek] (a sheet no taller has no peek to rest at) and at most [maxHeight], so
  * pulled all the way up it stops short of the status bar. [sheetPeek] learns where in it the part
- * marked for the peek ends; back at its peek ([resting]) it scrolls back to how the peek shows it.
+ * marked for the peek ends, and the peek ends [peekGap] below that; back at its peek ([resting]) it
+ * scrolls back to how the peek shows it.
  */
 @Composable
 internal fun SheetFrame(
@@ -160,14 +163,22 @@ internal fun SheetFrame(
     top: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     sheetPeek: SheetPeek? = null,
+    peekGap: Dp = ObehyTheme.spacing.m,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = ObehyTheme.spacing
     val least = peek + spacing.xl
     val scroll = rememberScrollState()
     val density = LocalDensity.current
-    // The peek ends a little below what it shows, above the navigation bar the sheet runs under.
-    val below = spacing.m + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // The peek ends a little below what it shows, above the navigation bar where the sheet runs
+    // under it: beside a rail it does, above the app's own bottom bar it doesn't.
+    var consumed by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }
+    val below =
+        peekGap +
+            WindowInsets.navigationBars
+                .exclude(consumed)
+                .asPaddingValues()
+                .calculateBottomPadding()
     SideEffect {
         sheetPeek?.scroll = scroll
         sheetPeek?.density = density
@@ -186,6 +197,7 @@ internal fun SheetFrame(
         modifier
             .fillMaxWidth()
             .heightIn(min = least, max = maxOf(maxHeight, least))
+            .onConsumedWindowInsetsChanged { consumed = it }
             .onGloballyPositioned { sheetPeek?.frameAt(it) },
     ) {
         top()

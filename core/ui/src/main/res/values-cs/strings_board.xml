@@ -2,8 +2,8 @@
 <resources>
     <string name="board_departures">Odjezdy</string>
     <string name="board_arrivals">Příjezdy</string>
-    <string name="board_more">Další odjezdy</string>
-    <string name="board_more_arrivals">Další příjezdy</string>
+    <string name="board_more">Pozdější odjezdy</string>
+    <string name="board_more_arrivals">Pozdější příjezdy</string>
     <string name="board_departure_in">za %d min</string>
     <string name="board_departure_now">teď</string>
     <string name="board_cancelled">Zrušeno</string>

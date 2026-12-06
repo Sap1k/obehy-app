@@ -39,7 +39,7 @@
 
     <string name="place_hint">Zastávka, adresa nebo místo</string>
     <string name="place_hint_stop">Zastávka po cestě</string>
-    <string name="place_clear">Smazat</string>
+    <string name="place_clear">Vymazat</string>
     <string name="place_none">Nic jsme nenašli. Zkuste to napsat jinak.</string>
     <string name="place_error">Hledání se nepovedlo. Zkontrolujte připojení.</string>
 
@@ -60,12 +60,12 @@
     <string name="results_no_location">Nedaří se zjistit, kde jste. Zkontrolujte, že je poloha zapnutá, nebo vyberte místo.</string>
     <string name="retry">Zkusit znovu</string>
     <string name="my_location">Moje poloha</string>
-    <string name="near_you">Ve vašem okolí</string>
+    <string name="near_you">Poblíž</string>
     <string name="recent">Nedávné</string>
     <string name="suggested">Navrhované</string>
     <string name="suggested_journey">%1$s → %2$s</string>
     <string name="forget">Zapomenout</string>
-    <string name="near_you_ask">Zobrazit zastávky v okolí</string>
+    <string name="near_you_ask">Zobrazit zastávky poblíž</string>
     <string name="near_you_ask_body">Uvidíte nejbližší zastávky a jak daleko jsou.</string>
     <string name="near_you_blocked_body">Poloha je pro Oběhy zablokovaná. Povolte ji v nastavení aplikace.</string>
     <string name="near_you_off">Zapnout polohu</string>

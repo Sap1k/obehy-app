@@ -178,7 +178,13 @@ internal fun ItineraryTimeline(
                     }
                     WalkRow(
                         leg,
-                        spare = (next as? Leg.Transit)?.let { Duration.between(leg.end.expected, it.start.expected) },
+                        // The wait may come before the walk (a swapped ride's) or after it: what the change leaves either way.
+                        spare =
+                            (next as? Leg.Transit)?.let { ride ->
+                                val ready =
+                                    (previous as? Leg.Transit)?.end?.expected?.plus(leg.duration) ?: leg.end.expected
+                                Duration.between(ready, ride.start.expected)
+                            },
                         shortBy = missed?.takeIf { it.departing === next }?.shortBy,
                         walk,
                         width,

@@ -871,7 +871,8 @@ internal fun CameraPosition.offsetTo(point: LatLon): Pair<Float, Float> {
 
 /**
  * A camera showing every one of [points] in a [width]×[height] dp map, with a [margin] at the sides
- * and [top] and [bottom]; where those two differ, the points sit that much off the middle.
+ * and [top] and [bottom]; where those two differ, the points sit that much off the middle. The east
+ * side gets [LABEL_ROOM] more, as a stop's name is written to the right of it.
  */
 internal fun frame(
     points: List<LatLon>,
@@ -887,14 +888,23 @@ internal fun frame(
     val south = mercator(points.minOf { it.lat })
     val north = mercator(points.maxOf { it.lat })
     // MapLibre's world is 512 dp wide at zoom 0.
-    val zoomX = log2((width - 2 * margin).coerceAtLeast(1.0) * 360 / ((east - west).coerceAtLeast(1e-5) * 512))
+    val label = minOf(LABEL_ROOM, width * LABEL_SHARE)
+    val zoomX = log2((width - 2 * margin - label).coerceAtLeast(1.0) * 360 / ((east - west).coerceAtLeast(1e-5) * 512))
     val room = (height - top - bottom).coerceAtLeast(1.0)
     val zoomY = log2(room * 2 * PI / ((north - south).coerceAtLeast(1e-7) * 512))
     val zoom = minOf(zoomX, zoomY, 16.0)
     // The view's middle lies above the points' by half of what the top takes more than the bottom.
     val lift = (top - bottom) / 2 * 2 * PI / (512 * 2.0.pow(zoom))
-    val centre = Position((west + east) / 2, Math.toDegrees(atan(sinh((south + north) / 2 + lift))))
+    // And east of it by half the room kept for a name.
+    val shift = label / 2 * 360 / (512 * 2.0.pow(zoom))
+    val centre = Position((west + east) / 2 + shift, Math.toDegrees(atan(sinh((south + north) / 2 + lift))))
     return CameraPosition(centre, zoom = zoom)
 }
+
+/** Room kept east of a route for the name of a stop at its end, in dp: most of a station's name. */
+private const val LABEL_ROOM = 64.0
+
+/** The most of a map's width that room takes, so a small map isn't mostly margin. */
+private const val LABEL_SHARE = 0.16
 
 private fun mercator(lat: Double): Double = ln(tan(PI / 4 + Math.toRadians(lat) / 2))

@@ -323,7 +323,7 @@ private fun LazyListScope.rows(
     days.forEach { (day, ofDay) ->
         if (day != startDay) item(key = "day-$day") { DayTitle(day, now.atZone(zone).toLocalDate()) }
         itemsIndexed(ofDay, key = { index, row -> row.key.ifEmpty { "$day-$index" } }) { index, row ->
-            SegmentedRow(index, ofDay.size, Modifier.animateItem()) {
+            SegmentedRow(index, ofDay.size, Modifier.animateItem(), card = true) {
                 DepartureRow(row, now, lineWidth, Modifier.clickable { onOpen(row) })
             }
         }

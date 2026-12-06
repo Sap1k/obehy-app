@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="trip_failed">Couldn\'t load this trip.</string>
+    <string name="trip_failed">Couldn’t load this trip.</string>
     <string name="trip_retry">Try again</string>
     <string name="stop_cancelled">Cancelled</string>
 </resources>

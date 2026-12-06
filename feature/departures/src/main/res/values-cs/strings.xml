@@ -2,7 +2,7 @@
 <resources>
     <string name="departures_title">Odjezdy</string>
     <string name="departures_search_hint">Hledat zastávku</string>
-    <string name="departures_search_clear">Smazat</string>
+    <string name="departures_search_clear">Vymazat</string>
     <string name="departures_search_failed">Zastávky se nepodařilo vyhledat.</string>
     <string name="departures_none">Žádná zastávka nenalezena</string>
     <string name="departures_retry">Zkusit znovu</string>
@@ -11,12 +11,12 @@
     <string name="departures_favourite_add">Přidat do oblíbených</string>
     <string name="departures_favourite_remove">Odebrat z oblíbených</string>
     <string name="departures_nearby">Poblíž</string>
-    <string name="departures_nearby_ask">Zastávky poblíž</string>
+    <string name="departures_nearby_ask">Zobrazit zastávky poblíž</string>
     <string name="departures_nearby_ask_body">Povolte polohu a uvidíte je tady.</string>
     <string name="departures_nearby_blocked_body">Poloha je zakázaná. Povolte ji v nastavení systému.</string>
     <string name="departures_nearby_off">Poloha je vypnutá</string>
     <string name="departures_nearby_off_body">Zapněte ji a uvidíte zastávky poblíž.</string>
-    <string name="departures_recent">Naposledy otevřené</string>
+    <string name="departures_recent">Nedávné</string>
     <string name="departures_recent_clear">Vymazat</string>
     <string name="departures_forget">Zapomenout</string>
     <string name="departures_distance_metres">%d m</string>

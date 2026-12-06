@@ -40,20 +40,23 @@ fun <T> SegmentedRows(
 
 /**
  * One tile of a group of [count], the [index]th: for a list that lays its rows out itself (a lazy
- * one), [SegmentedGap][ListItemDefaults.SegmentedGap] apart.
+ * one), [SegmentedGap][ListItemDefaults.SegmentedGap] apart. A [card] is a row of a screen's own
+ * list, to be tapped, standing off the page like the planner's; otherwise it's a quiet tile of
+ * information inside a section or a sheet.
  */
 @Composable
 fun SegmentedRow(
     index: Int,
     count: Int,
     modifier: Modifier = Modifier,
+    card: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Box(
         modifier
             .fillMaxWidth()
             .clip(ListItemDefaults.segmentedShapes(index, count).shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .background(if (card) ObehyTheme.cardColor else MaterialTheme.colorScheme.surfaceContainer),
     ) { content() }
 }
 

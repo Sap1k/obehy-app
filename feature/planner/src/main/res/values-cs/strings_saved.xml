@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="saved">Uložené</string>
-    <string name="saved_earlier">Dřívější</string>
+    <string name="saved_earlier">Minulé</string>
     <string name="save_journey">Uložit</string>
     <string name="unsave_journey">Odebrat z uložených</string>
     <string name="saved_removed">Odebráno z uložených</string>

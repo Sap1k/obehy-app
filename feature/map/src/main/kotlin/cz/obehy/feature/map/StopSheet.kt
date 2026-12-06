@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import cz.obehy.core.model.BoardSide
 import cz.obehy.core.model.StopBoard
 import cz.obehy.core.model.TripRef
@@ -52,6 +53,8 @@ internal fun StopSheet(
         peek,
         resting,
         sheetPeek = sheetPeek,
+        // Rows of one list sit close together: the peek ends with a row, not a sliver into the next.
+        peekGap = 0.dp,
         top = {
             SheetTop(onClose = actions::closeAll, title = {
                 ModeSigns(stop.stop.modes)

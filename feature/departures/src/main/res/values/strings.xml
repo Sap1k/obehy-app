@@ -11,14 +11,14 @@
     <string name="departures_favourite_add">Add to favourites</string>
     <string name="departures_favourite_remove">Remove from favourites</string>
     <string name="departures_nearby">Near you</string>
-    <string name="departures_nearby_ask">Stops near you</string>
+    <string name="departures_nearby_ask">Show stops near you</string>
     <string name="departures_nearby_ask_body">Allow location to see them here.</string>
     <string name="departures_nearby_blocked_body">Location is blocked. Allow it in the system settings.</string>
     <string name="departures_nearby_off">Location is off</string>
     <string name="departures_nearby_off_body">Turn it on to see stops near you.</string>
     <string name="departures_recent">Recent</string>
     <string name="departures_recent_clear">Clear</string>
-    <string name="departures_forget">Forget</string>
+    <string name="departures_forget">Forget this</string>
     <string name="departures_distance_metres">%d m</string>
     <string name="departures_distance_kilometres">%.1f km</string>
     <string name="departures_board_now">Now</string>

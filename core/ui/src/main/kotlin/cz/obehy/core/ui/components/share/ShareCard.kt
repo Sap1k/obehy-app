@@ -269,14 +269,28 @@ private fun RideOnLine(
                 StopName(ride.from.name, Modifier.weight(1f, fill = false))
                 ride.from.track?.let { PlatformLabel(it, changed = false) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // A long headsign goes under the line rather than being cut short beside it. Told by its
+            // length: the row's height is asked for before it's laid out, so nothing here can wrap.
+            val headsign = ride.headsign
+            if (headsign != null && ride.name.length + headsign.length > BESIDE_BADGE) {
                 LineBadge(ride)
-                ride.headsign?.let { Headsign(it, Modifier.weight(1f)) }
+                Headsign(headsign)
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LineBadge(ride)
+                    headsign?.let { Headsign(it, Modifier.weight(1f)) }
+                }
             }
             StopName(ride.to.name)
         }
     }
 }
+
+/** As many letters of a line's name and its headsign as fit side by side on the card. */
+private const val BESIDE_BADGE = 24
 
 @Composable
 private fun StopName(
@@ -288,7 +302,7 @@ private fun StopName(
         modifier,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -305,7 +319,7 @@ private fun Headsign(
             headsign,
             style = MaterialTheme.typography.bodyMedium,
             color = quiet,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -566,7 +580,8 @@ private fun StopNameSmall(
     name: String,
     modifier: Modifier = Modifier,
 ) {
-    Text(name, modifier, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // Beside a wide badge and a twelve-hour clock, a station's full name takes three lines.
+    Text(name, modifier, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

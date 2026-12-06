@@ -104,7 +104,7 @@ internal fun LazyListScope.savedJourneys(
     }
 }
 
-/** The pinned [routes], above the suggestions: tap to search, long-press to unpin. */
+/** The pinned [routes], above the suggestions: tap to search, the star unpins. */
 internal fun LazyListScope.pinnedRoutes(
     routes: List<PinnedRoute>,
     actions: SavedActions,
@@ -112,19 +112,12 @@ internal fun LazyListScope.pinnedRoutes(
     if (routes.isEmpty()) return
     item(key = "pinned-title") { SectionTitle(R.string.pinned, Modifier.animateItem()) }
     itemsIndexed(routes, key = { _, it -> "pinned-${it.from.id}>${it.to.id}" }) { index, route ->
-        val haptics = LocalHapticFeedback.current
         SegmentedListItem(
             onClick = { actions.use(route) },
             shapes = ListItemDefaults.segmentedShapes(index, routes.size),
             modifier = Modifier.animateItem(),
-            leadingContent = {
-                Icon(Icons.Rounded.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            },
-            onLongClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                actions.unpin(route)
-            },
-            onLongClickLabel = stringResource(R.string.unpin_route),
+            // The star that pinned it, where a suggestion has it and a favourite stop does.
+            trailingContent = { PinButton(pinned = true, onClick = { actions.unpin(route) }) },
             colors = ListItemDefaults.segmentedColors(containerColor = ObehyTheme.cardColor),
         ) {
             Text(

@@ -14,17 +14,21 @@ app ──► feature:* ──► core:data ──► core:network ──► cor
 `core:ui` and `core:map` use `core:model`'s types too.
 
 - `core:model`: plain Kotlin domain types, serializable so a session can be saved. No Android, no network types.
+  A design question still open is an `Experiment` here: variants picked in Settings on debug builds, read with
+  `AppSettings.variant(…)`; the first variant is what ships.
 - `core:network`: Ktor clients and DTOs. DTOs never leave this module; map them to `core:model` types.
 - `core:data`: repositories, DataStore, Room (`obehy.room`, schemas in `core/data/schemas`) and `SessionStore` (what a screen
-  needs to come back after the app is killed), bound with Hilt. Screens get data only through repositories.
+  needs to come back after the app is killed), bound with Hilt. Screens get data only through repositories. A change
+  to a Room entity is a new version with an `AutoMigration` and its exported schema committed: phones hold older ones.
 - `core:ui`: **the design system**: theme, tokens, shared components. The only place styling is defined.
 - `core:map`: the MapLibre map (`RouteMap`). Its base style is the web's (`repo/web/src/features/map/style.ts`),
   exported to `core/map/src/main/assets` by `node core/map/tools/export-style.mjs <web folder>`; rerun it
   when the web style changes, never edit the JSON by hand. `PreloadRouteMaps` draws the header maps of the results
   around what's on screen, off screen, so a journey opens with its map in place; a header without one loads a live `RouteMap`.
-- `feature:*`: one user-facing area each (screens, view models, its routes). **A feature never depends on
-  another feature** (the build fails if it does). Shared code goes down into a core module; moving between
-  features is navigation, wired in `app`.
+- `feature:*`: one user-facing area each (screens, view models, its routes): `planner` (search, results, journey,
+  saved and shared journeys), `trip`, `departures` (stop boards), `map` (live map), `onboarding` (with Settings).
+  **A feature never depends on another feature** (the build fails if it does). Shared code goes down into a core
+  module; moving between features is navigation, wired in `app`.
 - `app`: the activity, the navigation shell (`ObehyShell`), Hilt application.
 - `lint-rules`: our Android Lint checks (below).
 
@@ -109,7 +113,7 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 ./gradlew testDebugUnitTest :core:model:test :core:network:test :lint-rules:test lintDebug assembleDebug
 ```
 
-Check UI changes on the phone (connected over wireless adb), not an emulator:
+Check UI changes on the phone (connected over wireless adb) or an emulator; how it feels is judged on the phone:
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk

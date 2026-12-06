@@ -75,12 +75,13 @@ Refresh/replanning uses MOTIS (re-plan / `trip` endpoint) and never runs in-hous
 - Ktor client (OkHttp engine) + kotlinx.serialization. DTOs are generated from
   `obehy/web/openapi.json` and MOTIS `openapi.yaml` with openapi-generator
   (`kotlin`, `kotlinx_serialization`, models only) in a Gradle task. Thin clients are written by hand.
-- Hilt for DI, DataStore for settings, Room for favourites/recents. Offline is out of scope for now.
+- Hilt for DI, DataStore for settings, Room for history, favourites and saved journeys. Offline is out of scope
+  beyond what's saved.
 - MapLibre Native Android (via the maplibre-compose wrapper) for itinerary and later live map,
   reusing the web's style/PMTiles (`web/src/features/map/style.ts`).
 - minSdk 26, targetSdk latest. Gradle version catalog. Modules start small:
-  `:app`, `:core:model`, `:core:network`, `:core:data`, `:core:ui`, `:feature:planner`,
-  `:feature:trip`, `:feature:onboarding`. Boards and map modules come later.
+  `:app`, `:core:model`, `:core:network`, `:core:data`, `:core:ui`, `:core:map`, `:feature:planner`,
+  `:feature:trip`, `:feature:departures`, `:feature:map`, `:feature:onboarding`.
 - CI: GitHub Actions running `./gradlew lint test assembleDebug`.
 
 ## Milestone 1: Planner + enrichment
@@ -124,6 +125,20 @@ Refresh/replanning uses MOTIS (re-plan / `trip` endpoint) and never runs in-hous
   in the modes with Oběhy, `journeys/enrich` then `/trips/{id}/{date}` and `/composition` for live stops, notes,
   vehicle and train order. Its delay history (`/trips/{id}/history`, over the stretch the journey rides) is asked
   for once it scrolls into view; how it's drawn is still open (`Experiment.DelayHistory`). Circulation is still to come.
+- **Departures tab** (`feature:departures`): a stop's board, departures or arrivals, from any time, with line
+  filters and later rows; a row opens the trip, whose delay history then starts at that stop. With Oběhy, Czech
+  stops and boards are Oběhy's (`/stops`, `/stop-places/{id}/departures`); stops abroad and the mode without Oběhy
+  use MOTIS (`/api/v6/stoptimes`). Favourite and recent stops are in Room, per source; stops near the phone need
+  the location permission.
+- **Swapping a ride:** swiping a ride of a journey brings the earlier or later one. The neighbours are MOTIS's own
+  leg alternatives, or a new MOTIS search from the stop that still holds (`RideSwap.kt` says how); nothing is ranked
+  or filtered on the phone. "Back to original" undoes it. The gesture is still open (`Experiment.AlternativesSwipe`).
+- **Sharing a journey:** as text, as a picture (drawn off screen and handed over through a `FileProvider`; its look
+  is still open, `Experiment.ShareCard`) or as a calendar event (an insert intent, so no permission).
+- **Saved journeys and favourite routes:** a journey is saved with its whole itinerary (Room, per routing provider),
+  so it opens offline; opened, it's refreshed by MOTIS and says so when it's no longer in the timetable. A route
+  starred in the planner stays on its start screen. Both live in the same database as the history (schema 3,
+  auto-migrated from 1 and 2) and survive "Clear search history".
 - **Surviving being killed:** the planner saves its search, results and open journey to a file outside backups as they
   change, and reads them back when Android restores the app, so it works offline. Closing the app still starts clean.
 
@@ -142,10 +157,11 @@ Refresh/replanning uses MOTIS (re-plan / `trip` endpoint) and never runs in-hous
 
 ## Later milestones
 
-- **M2 Boards:** MOTIS `stoptimes` (both modes, enriched via the same endpoint), plus the
-  Oběhy `/stop-places/{id}/departures` board in the modes with Oběhy. Grouped nearby boards come later.
+- **M2 Boards:** built, see "Departures tab" above. Grouped nearby boards come later.
 - **M3 Live map:** built, see "Live map (M3)" above.
-- **M4:** saved journeys with MOTIS refresh, disruption notifications, Play release.
+- **M4:** saved journeys with MOTIS refresh are built; disruption notifications and the Play release are not.
+- **Open design questions** (`Experiment`, picked in Settings on debug builds; "A" ships): the ride swipe, how
+  delay history is drawn, the shared picture. Settle each, then delete the entry and the variants that lost.
 
 ## Verified against live services (2026-11-02)
 

@@ -41,7 +41,7 @@
     <string name="place_hint_stop">Stop on the way</string>
     <string name="place_clear">Clear</string>
     <string name="place_none">Nothing found. Try writing it differently.</string>
-    <string name="place_error">The search didn\'t work. Check your connection.</string>
+    <string name="place_error">The search didn’t work. Check your connection.</string>
     <string name="my_location">My location</string>
     <string name="near_you">Near you</string>
     <string name="recent">Recent</string>
@@ -50,9 +50,9 @@
     <string name="forget">Forget this</string>
     <string name="near_you_ask">Show stops near you</string>
     <string name="near_you_ask_body">See the closest stops and how far away they are.</string>
-    <string name="near_you_blocked_body">Location is blocked for Oběhy. Allow it in the app\'s settings.</string>
+    <string name="near_you_blocked_body">Location is blocked for Oběhy. Allow it in the app’s settings.</string>
     <string name="near_you_off">Turn on location</string>
-    <string name="near_you_off_body">Your phone\'s location is off.</string>
+    <string name="near_you_off_body">Your phone’s location is off.</string>
     <string name="distance_metres">%d m</string>
     <string name="distance_kilometres">%.1f km</string>
 
@@ -67,8 +67,8 @@
     <string name="earlier">Earlier</string>
     <string name="later">Later</string>
     <string name="results_none">No connections found. Try another time or fewer limits.</string>
-    <string name="results_error">We couldn\'t find connections. Check your connection and try again.</string>
-    <string name="results_no_location">We can\'t tell where you are. Check that location is on, or pick a place instead.</string>
+    <string name="results_error">We couldn’t find connections. Check your connection and try again.</string>
+    <string name="results_no_location">We can’t tell where you are. Check that location is on, or pick a place instead.</string>
     <string name="retry">Try again</string>
 
     <string name="towards">towards %s</string>
@@ -82,7 +82,7 @@
     <string name="ride_cancelled">Cancelled</string>
     <string name="change_missed">Change missed</string>
     <string name="trouble_cancelled">The %s is cancelled</string>
-    <string name="trouble_missed">You\'d miss the %1$s at %2$s by %3$s</string>
+    <string name="trouble_missed">You’d miss the %1$s at %2$s by %3$s</string>
     <string name="find_another_way">Find another way</string>
     <string name="alternatives_title">Alternatives</string>
     <string name="alternatives_from">From %s</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="saved">Saved</string>
-    <string name="saved_earlier">Earlier</string>
+    <string name="saved_earlier">Past</string>
     <string name="save_journey">Save</string>
     <string name="unsave_journey">Remove from saved</string>
     <string name="saved_removed">Removed from saved</string>

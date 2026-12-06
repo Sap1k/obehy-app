@@ -229,7 +229,7 @@ private fun LazyListScope.results(
 
         found != null -> {
             itemsIndexed(found, key = { _, it -> "found-${it.source}-${it.id}" }) { index, stop ->
-                SegmentedRow(index, found.size) { StopRow(stop, onClick = { onOpen(stop) }) }
+                SegmentedRow(index, found.size, card = true) { StopRow(stop, onClick = { onOpen(stop) }) }
             }
         }
     }
@@ -248,7 +248,7 @@ private fun LazyListScope.ownStops(
     if (state.favourites.isNotEmpty()) {
         item(key = "favourites") { SectionTitle(R.string.departures_favourites) }
         itemsIndexed(state.favourites, key = { _, it -> "favourite-${it.source}-${it.id}" }) { index, stop ->
-            SegmentedRow(index, state.favourites.size, Modifier.animateItem()) {
+            SegmentedRow(index, state.favourites.size, Modifier.animateItem(), card = true) {
                 StopRow(stop, onClick = { onOpen(stop) }) {
                     IconButton(onClick = { onUnfavourite(stop) }, shapes = IconButtonDefaults.shapes()) {
                         Icon(
@@ -271,7 +271,7 @@ private fun LazyListScope.ownStops(
             }
         }
         itemsIndexed(state.recents, key = { _, it -> "recent-${it.source}-${it.id}" }) { index, stop ->
-            SegmentedRow(index, state.recents.size, Modifier.animateItem()) {
+            SegmentedRow(index, state.recents.size, Modifier.animateItem(), card = true) {
                 StopRow(stop, onClick = { onOpen(stop) }, onLongClick = { onForget(stop) })
             }
         }
@@ -333,7 +333,7 @@ private fun LazyListScope.nearby(
         NearbyStatus.Ready -> {
             if (state.nearby.isNotEmpty()) item(key = "near-title") { SectionTitle(R.string.departures_nearby) }
             itemsIndexed(state.nearby, key = { _, it -> "near-${it.stop.source}-${it.stop.id}" }) { index, near ->
-                SegmentedRow(index, state.nearby.size, Modifier.animateItem()) {
+                SegmentedRow(index, state.nearby.size, Modifier.animateItem(), card = true) {
                     StopRow(near.stop, onClick = { onOpen(near.stop) }, detail = distanceText(near.metres))
                 }
             }
@@ -352,7 +352,7 @@ private fun SectionTitle(
         modifier
             .fillMaxWidth()
             .padding(
-                start = ObehyTheme.spacing.xs,
+                start = ObehyTheme.spacing.l,
                 top =
                     if (action ==
                         null
@@ -434,7 +434,7 @@ private fun HintRow(
     modifier: Modifier = Modifier,
 ) {
     val spacing = ObehyTheme.spacing
-    SegmentedRow(0, 1, modifier) {
+    SegmentedRow(0, 1, modifier, card = true) {
         Row(
             Modifier.fillMaxWidth().combinedClickable(onClick = onClick).padding(spacing.l),
             horizontalArrangement = Arrangement.spacedBy(spacing.l),

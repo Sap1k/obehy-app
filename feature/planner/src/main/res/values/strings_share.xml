@@ -4,8 +4,8 @@
     <string name="share_text">Text</string>
     <string name="share_picture">Picture</string>
     <string name="share_calendar">Calendar</string>
-    <string name="share_no_calendar">There\'s no calendar app on this phone.</string>
-    <string name="share_no_picture">The picture couldn\'t be made.</string>
+    <string name="share_no_calendar">There’s no calendar app on this phone.</string>
+    <string name="share_no_picture">The picture couldn’t be made.</string>
 
     <!-- A journey as a message to a friend. -->
     <string name="share_text_journey">%1$s → %2$s</string>

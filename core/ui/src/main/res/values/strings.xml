@@ -62,7 +62,7 @@
     <string name="trip_links">More about this trip</string>
     <string name="trip_link_tickets">Buy a ticket</string>
     <string name="trip_link_line">Line page</string>
-    <string name="trip_link_operator">Operator\'s website</string>
+    <string name="trip_link_operator">Operator’s website</string>
     <string name="trip_bikes">Carries bicycles</string>
     <string name="trip_reservation">Seats can be booked</string>
     <string name="trip_reservation_required">You need a seat booking</string>
