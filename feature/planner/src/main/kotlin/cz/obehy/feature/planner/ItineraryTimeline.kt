@@ -78,6 +78,7 @@ import cz.obehy.core.model.Leg
 import cz.obehy.core.model.Mode
 import cz.obehy.core.model.StopCall
 import cz.obehy.core.model.TimePoint
+import cz.obehy.core.model.spareAfterWalk
 import cz.obehy.core.model.stageAt
 import cz.obehy.core.model.timelineSpans
 import cz.obehy.core.model.troubleAt
@@ -178,13 +179,7 @@ internal fun ItineraryTimeline(
                     }
                     WalkRow(
                         leg,
-                        // The wait may come before the walk (a swapped ride's) or after it: what the change leaves either way.
-                        spare =
-                            (next as? Leg.Transit)?.let { ride ->
-                                val ready =
-                                    (previous as? Leg.Transit)?.end?.expected?.plus(leg.duration) ?: leg.end.expected
-                                Duration.between(ready, ride.start.expected)
-                            },
+                        spare = legs.spareAfterWalk(index),
                         shortBy = missed?.takeIf { it.departing === next }?.shortBy,
                         walk,
                         width,

@@ -69,6 +69,17 @@ class RideSwapTest {
         )
 
     @Test
+    fun `a change leaves the same time over whether the wait is before the walk or after it`() {
+        // Off at 20, three minutes on foot, away at 30: seven to spare.
+        assertEquals(7L, journey.legs.spareAfterWalk(3)?.toMinutes())
+        val swapped = journey.legs.toMutableList().also { it[3] = walk("D", "E", 27, 30) }
+        assertEquals(7L, swapped.spareAfterWalk(3)?.toMinutes())
+        // The walk to the first stop ends as its ride leaves; the last walk has no ride to make.
+        assertEquals(0L, journey.legs.spareAfterWalk(0)?.toMinutes())
+        assertNull(journey.legs.spareAfterWalk(5))
+    }
+
+    @Test
     fun `the rides that can be swapped are the ones boarded`() {
         assertEquals(listOf(1, 4), journey.boardings)
     }

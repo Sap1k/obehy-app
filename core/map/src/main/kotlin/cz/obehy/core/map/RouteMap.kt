@@ -653,9 +653,11 @@ internal fun journeyStyle(
                     ),
                 )
             }
+            // A change within one station is two stops of one name: written once.
+            val named = mutableSetOf<String>()
             stops.forEachIndexed { rank, (call, ride) ->
                 val at = call.position ?: return@forEachIndexed
-                add(feature("stop", listOf(at), colourOf(ride), call.name, rank))
+                add(feature("stop", listOf(at), colourOf(ride), call.name.takeIf(named::add), rank))
             }
         }
     val sources =
@@ -901,10 +903,10 @@ internal fun frame(
     return CameraPosition(centre, zoom = zoom)
 }
 
-/** Room kept east of a route for the name of a stop at its end, in dp: most of a station's name. */
-private const val LABEL_ROOM = 64.0
+/** Room kept east of a route for the name of a stop at its end, in dp: a station’s name. */
+private const val LABEL_ROOM = 80.0
 
 /** The most of a map's width that room takes, so a small map isn't mostly margin. */
-private const val LABEL_SHARE = 0.16
+private const val LABEL_SHARE = 0.2
 
 private fun mercator(lat: Double): Double = ln(tan(PI / 4 + Math.toRadians(lat) / 2))

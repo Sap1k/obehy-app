@@ -233,6 +233,18 @@ fun List<Leg>.focusAt(now: Instant): JourneyFocus? {
     return JourneyFocus(subList(current, last + 1).toList(), this[last] as? Leg.Transit)
 }
 
+/**
+ * How much time a change leaves over, the walk at [index] taken off: from getting off the ride
+ * before it, or from the walk's own end at the start of a journey, to the ride after it. The wait
+ * may lie before the walk (where a ride was swapped in) or after it. Null when no ride follows.
+ */
+fun List<Leg>.spareAfterWalk(index: Int): Duration? {
+    val walk = getOrNull(index) as? Leg.Walk ?: return null
+    val next = getOrNull(index + 1) as? Leg.Transit ?: return null
+    val ready = (getOrNull(index - 1) as? Leg.Transit)?.end?.expected?.plus(walk.duration) ?: walk.end.expected
+    return Duration.between(ready, next.start.expected)
+}
+
 /** Where in a journey you should be by now, going by the clock: nothing says you really are. */
 sealed interface JourneyStage {
     data class Walking(

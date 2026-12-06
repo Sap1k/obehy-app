@@ -17,8 +17,8 @@ class FrameTest {
         val camera = frame(points, 400f, 300f, top = top, bottom = bottom)
         points.forEach { point ->
             val (x, y) = camera.offsetTo(point)
-            // 48 dp at the sides, and 64 more at the east for a stop's name.
-            assertTrue("x $x", x in -152.01f..88.01f)
+            // 48 dp at the sides, and 80 more at the east for a stop's name.
+            assertTrue("x $x", x in -152.01f..72.01f)
             assertTrue("y $y under the top", y >= -150 + top - 0.01)
             assertTrue("y $y over the bottom", y <= 150 - bottom + 0.01)
         }
