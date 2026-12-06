@@ -102,9 +102,9 @@ internal class FollowNotifier
                     .setShortCriticalText(content.chip)
                     .setRequestPromotedOngoing(imminent)
             } else {
-                builder
-                    .setProgress(bar.seconds, bar.done, false)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(content.opened))
+                // No bar before Android 16: the standard look drops the text line to make room for one,
+                // and what to do next says more than how far along the journey is.
+                builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.opened))
             }
             return builder.build()
         }
