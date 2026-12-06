@@ -97,6 +97,10 @@ internal data class MapUiState(
     val explaining: Boolean = false,
     /** The stop whose board the open trip was picked from: going back returns to it. */
     val returnTo: StopState? = null,
+    /** Asked where the phone is, and waiting to hear. */
+    val locating: Boolean = false,
+    /** The phone couldn't say where it is: to be told once. */
+    val noLocation: Boolean = false,
 ) {
     /** The vehicles the filter lets through. */
     val shown: List<LiveVehicle> get() = vehicles.filter { it.mapMode in modes }
@@ -304,11 +308,21 @@ internal class MapViewModel
         }
 
         override fun locate() {
+            if (local.value.locating) return
+            update { it.copy(locating = true, noLocation = false) }
             viewModelScope.launch {
-                val here = location.current() ?: return@launch
-                update { it.copy(me = here, following = false, camera = show(here, LOCATE_ZOOM)) }
+                val here = location.current()
+                update {
+                    if (here == null) {
+                        it.copy(locating = false, noLocation = true)
+                    } else {
+                        it.copy(locating = false, me = here, following = false, camera = show(here, LOCATE_ZOOM))
+                    }
+                }
             }
         }
+
+        override fun noLocationTold() = update { it.copy(noLocation = false) }
 
         override fun openSearch() = update { it.copy(search = SearchState()) }
 

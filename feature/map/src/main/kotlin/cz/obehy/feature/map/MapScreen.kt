@@ -1,6 +1,14 @@
 package cz.obehy.feature.map
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -39,6 +47,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -59,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,6 +77,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -133,6 +146,8 @@ internal interface MapActions {
     fun toggleMode(mode: MapMode)
 
     fun locate()
+
+    fun noLocationTold()
 
     fun openSearch()
 
@@ -205,6 +220,14 @@ internal fun MapScreen(
         snapshotFlow { sheet.bottomSheetState.currentValue }.collect { if (it == SheetValue.Hidden) kept = null }
     }
     val showing = content ?: kept
+    // The phone couldn't say where it is: said once, rather than the button doing nothing.
+    val noLocation = stringResource(R.string.map_no_location)
+    LaunchedEffect(state.noLocation) {
+        if (state.noLocation) {
+            sheet.snackbarHostState.showSnackbar(noLocation)
+            actions.noLocationTold()
+        }
+    }
     BoxWithConstraints(modifier) {
         // The sheet stops short of the status bar when pulled all the way up.
         val sheetMax =
@@ -295,14 +318,22 @@ internal fun MapScreen(
                             Alignment.TopCenter,
                         ).onSizeChanged { topHeight = with(density) { it.height.toDp() } },
                 )
+                val locate = rememberLocate(actions::locate)
                 AnimatedVisibility(
                     !opened,
                     Modifier.align(Alignment.BottomEnd).padding(ObehyTheme.spacing.l),
                     enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
                     exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                 ) {
-                    FloatingActionButton(onClick = actions::locate) {
-                        Icon(Icons.Rounded.MyLocation, contentDescription = stringResource(R.string.map_locate))
+                    FloatingActionButton(onClick = locate) {
+                        if (state.locating) {
+                            LoadingIndicator(
+                                Modifier.size(ObehyTheme.sizes.icon),
+                                color = LocalContentColor.current,
+                            )
+                        } else {
+                            Icon(Icons.Rounded.MyLocation, contentDescription = stringResource(R.string.map_locate))
+                        }
                     }
                 }
             }
@@ -319,6 +350,53 @@ internal fun MapScreen(
         if (state.explaining) Explainer(onDismiss = { actions.setExplaining(false) })
     }
 }
+
+/**
+ * Finds where the phone is, asking for the permission first when it hasn't been given: only ever
+ * here, when the user taps for it. Once Android won't ask again, the tap opens the app's settings.
+ */
+@Composable
+private fun rememberLocate(onLocate: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    var blocked by rememberSaveable { mutableStateOf(false) }
+    val ask =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+            if (answers.values.any { it }) {
+                onLocate()
+            } else {
+                blocked = activity != null &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(activity, LOCATION_PERMISSIONS.first())
+            }
+        }
+    return {
+        val allowed =
+            LOCATION_PERMISSIONS.any {
+                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+            }
+        when {
+            allowed -> {
+                onLocate()
+            }
+
+            blocked -> {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null),
+                    ),
+                )
+            }
+
+            else -> {
+                ask.launch(LOCATION_PERMISSIONS)
+            }
+        }
+    }
+}
+
+private val LOCATION_PERMISSIONS =
+    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
 /** Search and the modes at the top; with railviz, where its positions come from instead of search. */
 @Composable
