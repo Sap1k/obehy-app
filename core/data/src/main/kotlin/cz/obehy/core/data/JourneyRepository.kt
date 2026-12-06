@@ -114,8 +114,10 @@ class JourneyRepository
                     }
                 }
             if (fresh.isEmpty()) {
-                throw answers.firstNotNullOfOrNull { it.second.exceptionOrNull() }
-                    ?: NotRefreshable()
+                // The server saying no (4xx) to a journey it gave before means it has it no more.
+                throw answers.firstNotNullOfOrNull { it.second.exceptionOrNull() }?.takeUnless {
+                    it is ClientRequestException
+                } ?: NotRefreshable()
             }
             return fresh.toMap()
         }
@@ -169,7 +171,7 @@ class JourneyRepository
             }.getOrDefault(emptyMap())
         }
 
-        /** Every journey came back as something else. */
+        /** Every journey came back as something else, or isn't there any more. */
         class NotRefreshable : Exception("the refresh answered with different journeys")
 
         private companion object {

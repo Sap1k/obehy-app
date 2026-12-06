@@ -177,7 +177,7 @@ fun PreloadRouteMaps(
 }
 
 /** The map drawn off screen, or null if that failed. */
-private suspend fun capture(
+internal suspend fun capture(
     style: String,
     size: DpSize,
     camera: CameraPosition,

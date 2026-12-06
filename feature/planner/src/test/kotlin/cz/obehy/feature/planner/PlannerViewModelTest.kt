@@ -21,6 +21,7 @@ import cz.obehy.core.model.Leg
 import cz.obehy.core.model.Mode
 import cz.obehy.core.model.Place
 import cz.obehy.core.model.PlaceKind
+import cz.obehy.core.model.SavedJourney
 import cz.obehy.core.model.SearchOptions
 import cz.obehy.core.model.StopCall
 import cz.obehy.core.model.Suggestion
@@ -835,6 +836,32 @@ class PlannerViewModelTest {
             val open = vm.state.value.open!!
             assertEquals(picked, open.itinerary)
             assertTrue(open.failed)
+            assertTrue(open.gone)
+        }
+
+    @Test
+    fun `a saved journey opens as it was kept, its ends filled in, and says when it can't be refreshed`() =
+        runTest(dispatcher) {
+            val (vm, _) = viewModel()
+            val kept = Instant.parse("2026-11-02T20:00:00Z")
+            val saved = SavedJourney(twoRides(late = 0), stop("A"), stop("D"), kept, kept)
+
+            vm.act(PlannerAction.OpenSaved(saved))
+            advanceUntilIdle()
+
+            val state = vm.state.value
+            assertEquals(OpenJourney(saved.itinerary, kept), state.open)
+            assertEquals(JourneyQuery(stop("A"), stop("D")), state.query)
+            assertEquals(Results.Idle, state.results)
+
+            // Offline it stays as it was kept, and nothing says it's gone.
+            failing = true
+            vm.act(PlannerAction.Refresh)
+            advanceUntilIdle()
+            val offline = vm.state.value.open!!
+            assertEquals(saved.itinerary, offline.itinerary)
+            assertTrue(offline.failed)
+            assertFalse(offline.gone)
         }
 
     @Test

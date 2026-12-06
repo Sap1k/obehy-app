@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share">Share</string>
+    <string name="share_text">Text</string>
+    <string name="share_picture">Picture</string>
+    <string name="share_calendar">Calendar</string>
+    <string name="share_no_calendar">There\'s no calendar app on this phone.</string>
+    <string name="share_no_picture">The picture couldn\'t be made.</string>
+
+    <!-- A journey as a message to a friend. -->
+    <string name="share_text_journey">%1$s → %2$s</string>
+    <string name="share_text_summary">%1$s, %2$s → %3$s (%4$s)</string>
+    <string name="share_text_ride">%1$s %2$s → %3$s %4$s</string>
+    <string name="share_text_platform">%1$s (platform %2$s)</string>
+    <string name="share_text_towards">%1$s towards %2$s</string>
+    <string name="share_text_late">%1$d min late, timetable %2$s → %3$s</string>
+    <string name="share_text_cancelled">Cancelled</string>
+    <string name="share_text_change">Change %s</string>
+    <string name="share_text_walk">Walk %1$s → %2$s</string>
+    <string name="share_text_stay">No change, continues as</string>
+    <string name="share_card_walk">Walk %s</string>
+</resources>

@@ -168,16 +168,18 @@ fun LineBadge(
 /**
  * How wide a column of [LineBadge]s must be for all of [names], so what follows them lines up. One
  * long name ("FlixBus 911") doesn't get to push every row's destination aside: past
- * `lineColumnMax` it's cut short in its badge instead.
+ * [most] it's cut short in its badge instead.
  */
 @Composable
-fun rememberLineBadgeWidth(names: List<String>): Dp {
+fun rememberLineBadgeWidth(
+    names: List<String>,
+    most: Dp = ObehyTheme.sizes.lineColumnMax,
+): Dp {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelLarge
     val spacing = ObehyTheme.spacing
     val icon = ObehyTheme.sizes.iconSmall
-    val most = ObehyTheme.sizes.lineColumnMax
     return remember(names, density, style, spacing, icon, most) {
         val widest = names.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0
         (with(density) { widest.toDp() } + icon + spacing.xs + spacing.s * 2).coerceAtMost(most)

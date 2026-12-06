@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved">Uložené</string>
+    <string name="saved_earlier">Dřívější</string>
+    <string name="save_journey">Uložit</string>
+    <string name="unsave_journey">Odebrat z uložených</string>
+    <string name="saved_removed">Odebráno z uložených</string>
+    <string name="undo">Vrátit</string>
+    <string name="today">Dnes</string>
+    <string name="tomorrow">Zítra</string>
+    <string name="yesterday">Včera</string>
+    <string name="journey_gone">Už není v jízdním řádu</string>
+
+    <string name="pinned">Oblíbené</string>
+    <string name="pin_route">Přidat do oblíbených</string>
+    <string name="unpin_route">Odebrat z oblíbených</string>
+</resources>

@@ -12,8 +12,14 @@ import cz.obehy.core.data.HistoryDatabase
 import cz.obehy.core.data.JourneySearchDao
 import cz.obehy.core.data.LocationRepository
 import cz.obehy.core.data.MotisServerChecker
+import cz.obehy.core.data.PinnedRouteDao
+import cz.obehy.core.data.PinnedRouteStore
+import cz.obehy.core.data.RoomPinnedRouteStore
+import cz.obehy.core.data.RoomSavedJourneyStore
 import cz.obehy.core.data.RoomSavedStopStore
 import cz.obehy.core.data.RoomSearchHistoryStore
+import cz.obehy.core.data.SavedJourneyDao
+import cz.obehy.core.data.SavedJourneyStore
 import cz.obehy.core.data.SavedStopDao
 import cz.obehy.core.data.SavedStopStore
 import cz.obehy.core.data.SearchHistoryStore
@@ -57,6 +63,12 @@ object DataModule {
 
     @Provides
     internal fun savedStops(database: HistoryDatabase): SavedStopDao = database.stops()
+
+    @Provides
+    internal fun savedJourneys(database: HistoryDatabase): SavedJourneyDao = database.journeys()
+
+    @Provides
+    internal fun pinnedRoutes(database: HistoryDatabase): PinnedRouteDao = database.routes()
 
     /** Where answers are decoded and worked through, so a screen's animations keep their frames. */
     @Provides
@@ -111,4 +123,10 @@ internal interface LocationModule {
 
     @Binds
     fun savedStops(store: RoomSavedStopStore): SavedStopStore
+
+    @Binds
+    fun savedJourneys(store: RoomSavedJourneyStore): SavedJourneyStore
+
+    @Binds
+    fun pinnedRoutes(store: RoomPinnedRouteStore): PinnedRouteStore
 }

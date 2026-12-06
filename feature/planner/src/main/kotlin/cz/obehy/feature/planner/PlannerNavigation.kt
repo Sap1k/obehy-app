@@ -43,6 +43,7 @@ fun NavGraphBuilder.plannerScreen(
             AnimatedDestination(this) {
                 PlannerDestination(
                     hiltViewModel(graph),
+                    saved = hiltViewModel(graph),
                     onOpen = { nav.navigate(ItineraryRoute) },
                     onOpenTrip = onOpenTrip,
                 )
@@ -54,6 +55,7 @@ fun NavGraphBuilder.plannerScreen(
             AnimatedDestination(this) {
                 ItineraryDestination(
                     hiltViewModel(graph),
+                    saved = hiltViewModel(graph),
                     // The map or a trip growing over the journey, which then stays as it is under them.
                     covered =
                         top?.destination?.let { it.hasRoute<ItineraryRoute>() || it.hasRoute<SearchRoute>() } == false,

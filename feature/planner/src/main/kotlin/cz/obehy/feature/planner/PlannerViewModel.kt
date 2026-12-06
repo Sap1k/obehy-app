@@ -24,6 +24,7 @@ import cz.obehy.core.model.NearbyStop
 import cz.obehy.core.model.Place
 import cz.obehy.core.model.PlaceKind
 import cz.obehy.core.model.RideSwap
+import cz.obehy.core.model.SavedJourney
 import cz.obehy.core.model.SearchOptions
 import cz.obehy.core.model.Suggestion
 import cz.obehy.core.model.TripDetail
@@ -142,6 +143,8 @@ data class OpenJourney(
     val failed: Boolean = false,
     /** The journey this was opened as, when a ride of it has since been swapped for another. */
     val original: Itinerary? = null,
+    /** It didn't work because the timetable no longer has this journey as it was. */
+    val gone: Boolean = false,
 ) {
     /** What stays the same about it while its rides are swapped: what it morphs from and back to. */
     val morphKey: String get() = (original ?: itinerary).key
@@ -253,6 +256,11 @@ sealed interface PlannerAction {
 
     data class Select(
         val itinerary: Itinerary,
+    ) : PlannerAction
+
+    /** Opens a journey kept on the phone as it was saved, its ends filled in; its screen then refreshes it. */
+    data class OpenSaved(
+        val journey: SavedJourney,
     ) : PlannerAction
 
     /** The open journey's times again. */
@@ -499,6 +507,25 @@ class PlannerViewModel
 
                 PlannerAction.RestoreOriginal -> {
                     swapper.restore()?.let(::fetchTripsAhead)
+                }
+
+                is PlannerAction.OpenSaved -> {
+                    val saved = action.journey
+                    searchJob?.cancel()
+                    refreshJob?.cancel()
+                    local.update {
+                        it.copy(
+                            query = JourneyQuery(from = saved.from, to = saved.to),
+                            results = Results.Idle,
+                            open = OpenJourney(saved.itinerary, saved.fetchedAt),
+                            tripMaps = emptyList(),
+                            watched = null,
+                            wholeJourney = false,
+                            alternatives = null,
+                        )
+                    }
+                    fetchTripsAhead(saved.itinerary)
+                    swapper.opened(saved.itinerary)
                 }
 
                 PlannerAction.Refresh -> {
@@ -748,11 +775,13 @@ class PlannerViewModel
                                     fetchedAt = at,
                                     refreshing = false,
                                     failed = false,
+                                    gone = false,
                                 )
                             }
 
                             open.refreshing -> {
-                                open.copy(refreshing = false, failed = true)
+                                val gone = fresh.exceptionOrNull() is JourneyRepository.NotRefreshable
+                                open.copy(refreshing = false, failed = true, gone = gone)
                             }
 
                             else -> {

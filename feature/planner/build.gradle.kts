@@ -8,6 +8,7 @@ android {
 
 dependencies {
     implementation(project(":core:map"))
+    implementation(libs.androidx.core.ktx)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.androidx.datastore.preferences)
 }

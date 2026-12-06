@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share">Sdílet</string>
+    <string name="share_text">Text</string>
+    <string name="share_picture">Obrázek</string>
+    <string name="share_calendar">Kalendář</string>
+    <string name="share_no_calendar">V telefonu není žádný kalendář.</string>
+    <string name="share_no_picture">Obrázek se nepodařilo vytvořit.</string>
+
+    <string name="share_text_journey">%1$s → %2$s</string>
+    <string name="share_text_summary">%1$s, %2$s → %3$s (%4$s)</string>
+    <string name="share_text_ride">%1$s %2$s → %3$s %4$s</string>
+    <string name="share_text_platform">%1$s (nást. %2$s)</string>
+    <string name="share_text_towards">%1$s směr %2$s</string>
+    <string name="share_text_late">Zpoždění %1$d min, podle jízdního řádu %2$s → %3$s</string>
+    <string name="share_text_cancelled">Zrušeno</string>
+    <string name="share_text_change">Přestup %s</string>
+    <string name="share_text_walk">Pěšky %1$s → %2$s</string>
+    <string name="share_text_stay">Bez přestupu, dál jako</string>
+    <string name="share_card_walk">Pěšky %s</string>
+</resources>

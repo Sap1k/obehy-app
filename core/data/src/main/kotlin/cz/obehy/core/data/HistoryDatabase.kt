@@ -24,15 +24,24 @@ import javax.inject.Singleton
 internal const val HISTORY_DATABASE = "search-history.db"
 
 @Database(
-    entities = [JourneySearchEntity::class, SavedStopEntity::class],
-    version = 2,
-    // 2: the stops kept for the departures tab.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [
+        JourneySearchEntity::class,
+        SavedStopEntity::class,
+        SavedJourneyEntity::class,
+        PinnedRouteEntity::class,
+    ],
+    version = 3,
+    // 2: the stops kept for the departures tab. 3: saved journeys and pinned routes.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 internal abstract class HistoryDatabase : RoomDatabase() {
     abstract fun searches(): JourneySearchDao
 
     abstract fun stops(): SavedStopDao
+
+    abstract fun journeys(): SavedJourneyDao
+
+    abstract fun routes(): PinnedRouteDao
 }
 
 @Entity(tableName = "journey_search", indices = [Index("provider", "at")])
@@ -117,10 +126,10 @@ internal class RoomSearchHistoryStore
         override suspend fun clear() = dao.clear()
     }
 
-private fun Place.toColumns() = PlaceColumns(id, name, area, kind.name, lat, lon, modes.joinToString(",") { it.name })
+internal fun Place.toColumns() = PlaceColumns(id, name, area, kind.name, lat, lon, modes.joinToString(",") { it.name })
 
 /** A place from the table, or null when a later version's kind isn't known here. */
-private fun PlaceColumns.toPlace(): Place? {
+internal fun PlaceColumns.toPlace(): Place? {
     val kind = PlaceKind.entries.firstOrNull { it.name == kind } ?: return null
     val modes = modes.split(",").mapNotNullTo(mutableSetOf()) { name -> Mode.entries.firstOrNull { it.name == name } }
     return Place(placeId, name, area, kind, lat, lon, modes)

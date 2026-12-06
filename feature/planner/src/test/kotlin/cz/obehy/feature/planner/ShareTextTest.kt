@@ -1,0 +1,195 @@
+package cz.obehy.feature.planner
+
+import cz.obehy.core.model.Itinerary
+import cz.obehy.core.model.Leg
+import cz.obehy.core.model.Mode
+import cz.obehy.core.model.StopCall
+import cz.obehy.core.model.TimePoint
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+
+class ShareTextTest {
+    private val prague = ZoneId.of("Europe/Prague")
+
+    @Test
+    fun `a journey with a change reads like a message, in English`() {
+        val text = journeyShareText(JOURNEY, "Praha hl.n.", "Brno hl.n.", words(""), Locale.UK, prague)
+        assertEquals(
+            """
+            Praha hl.n. → Brno hl.n.
+            Mon 7 Dec, 08:17 → 11:02 (2 h 45 min)
+
+            08:17 Praha hl.n. (platform 3) → 09:45 Havlíčkův Brod
+            R 9 Vysočina towards Brno hl.n.
+            5 min late, timetable 08:12 → 09:40
+
+            Change 7 min
+            09:52 Havlíčkův Brod → 11:02 Brno hl.n.
+            Os 4821
+            """.trimIndent(),
+            text,
+        )
+    }
+
+    @Test
+    fun `and in Czech`() {
+        val text =
+            journeyShareText(JOURNEY, "Praha hl.n.", "Brno hl.n.", words("-cs"), Locale.forLanguageTag("cs-CZ"), prague)
+        assertEquals(
+            """
+            Praha hl.n. → Brno hl.n.
+            po 7. 12., 8:17 → 11:02 (2 h 45 min)
+
+            8:17 Praha hl.n. (nást. 3) → 9:45 Havlíčkův Brod
+            R 9 Vysočina směr Brno hl.n.
+            Zpoždění 5 min, podle jízdního řádu 8:12 → 9:40
+
+            Přestup 7 min
+            9:52 Havlíčkův Brod → 11:02 Brno hl.n.
+            Os 4821
+            """.trimIndent(),
+            text,
+        )
+    }
+
+    @Test
+    fun `walks at the ends and between stops are said, a cancelled ride too, and staying on board`() {
+        val journey =
+            Itinerary(
+                listOf(
+                    walk("START", "Anděl", "07:50", "07:56"),
+                    ride("9", "Spojovací", "Anděl", "07:56", "Hlavní nádraží", "08:08", cancelled = true),
+                    walk("Hlavní nádraží", "Praha hl.n.", "08:08", "08:12"),
+                    ride("R 9", "Brno hl.n.", "Praha hl.n.", "08:20", "Kolín", "09:00"),
+                    ride("R 19", null, "Kolín", "09:02", "Brno hl.n.", "11:02", staySeated = true),
+                    walk("Brno hl.n.", "END", "11:02", "11:10"),
+                ),
+                transfers = 1,
+            )
+        val text = journeyShareText(journey, "My location", "Zelný trh", words(""), Locale.UK, prague)
+        assertEquals(
+            """
+            My location → Zelný trh
+            Mon 7 Dec, 07:50 → 11:10 (3 h 20 min)
+
+            Walk 6 min → Anděl
+
+            07:56 Anděl → 08:08 Hlavní nádraží
+            9 towards Spojovací
+            Cancelled
+
+            Walk 4 min → Praha hl.n.
+
+            Change 12 min
+            08:20 Praha hl.n. → 09:00 Kolín
+            R 9 towards Brno hl.n.
+
+            No change, continues as
+            09:02 Kolín → 11:02 Brno hl.n.
+            R 19
+
+            Walk 8 min → Zelný trh
+            """.trimIndent(),
+            text,
+        )
+    }
+
+    /** The app's own words, read from its resources ([folder] is the suffix of `values`). */
+    private fun words(folder: String): ShareWords {
+        val strings =
+            listOf("strings.xml", "strings_share.xml")
+                .flatMap { STRING.findAll(File("src/main/res/values$folder/$it").readText()) }
+                .associate { it.groupValues[1] to it.groupValues[2] }
+        return ShareWords(
+            journey = strings.getValue("share_text_journey"),
+            summary = strings.getValue("share_text_summary"),
+            ride = strings.getValue("share_text_ride"),
+            platform = strings.getValue("share_text_platform"),
+            towards = strings.getValue("share_text_towards"),
+            late = strings.getValue("share_text_late"),
+            cancelled = strings.getValue("share_text_cancelled"),
+            change = strings.getValue("share_text_change"),
+            walk = strings.getValue("share_text_walk"),
+            stay = strings.getValue("share_text_stay"),
+            hours = strings.getValue("duration_hours"),
+            minutes = strings.getValue("duration_minutes"),
+            datePattern = strings.getValue("date_pattern"),
+        )
+    }
+
+    private companion object {
+        val STRING = Regex("""<string name="(\w+)">(.*?)</string>""")
+
+        val JOURNEY =
+            Itinerary(
+                listOf(
+                    ride(
+                        "R 9 Vysočina",
+                        "Brno hl.n.",
+                        "Praha hl.n.",
+                        "08:12",
+                        "Havlíčkův Brod",
+                        "09:40",
+                        track = "3",
+                        late = 5,
+                    ),
+                    walk("Havlíčkův Brod", "Havlíčkův Brod", "09:45", "09:47"),
+                    ride("Os 4821", null, "Havlíčkův Brod", "09:52", "Brno hl.n.", "11:02"),
+                ),
+                transfers = 1,
+            )
+
+        fun at(
+            time: String,
+            late: Long = 0,
+        ): TimePoint {
+            val scheduled = Instant.parse("2026-12-07T$time:00+01:00")
+            return TimePoint(scheduled, scheduled.plusSeconds(late * 60), realtime = late != 0L)
+        }
+
+        fun stop(
+            name: String,
+            track: String? = null,
+        ) = StopCall(name, name, null, null, track, track)
+
+        fun walk(
+            from: String,
+            to: String,
+            start: String,
+            end: String,
+        ) = Leg.Walk(stop(from), stop(to), at(start), at(end), distanceMeters = null)
+
+        fun ride(
+            name: String,
+            headsign: String?,
+            from: String,
+            start: String,
+            to: String,
+            end: String,
+            track: String? = null,
+            late: Long = 0,
+            cancelled: Boolean = false,
+            staySeated: Boolean = false,
+        ) = Leg.Transit(
+            mode = Mode.RegionalRail,
+            from = stop(from, track),
+            to = stop(to),
+            start = at(start, late),
+            end = at(end, late),
+            name = name,
+            line = null,
+            headsign = headsign,
+            agency = null,
+            color = null,
+            textColor = null,
+            accessible = null,
+            cancelled = cancelled,
+            tripId = "$name-$start",
+            staySeated = staySeated,
+        )
+    }
+}

@@ -45,6 +45,8 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,6 +94,7 @@ import java.time.Instant
 @Composable
 internal fun PlannerDestination(
     viewModel: PlannerViewModel,
+    saved: SavedViewModel,
     onOpen: () -> Unit,
     onOpenTrip: (Leg.Transit) -> Unit,
 ) {
@@ -103,7 +106,11 @@ internal fun PlannerDestination(
     // Back from the journeys found is back to the search as it was typed, not out of the app.
     BackHandler(enabled = state.results != Results.Idle) { viewModel.act(PlannerAction.CloseResults) }
     BackHandler(enabled = search != null) { viewModel.act(PlannerAction.ClosePlaceSearch) }
+    val kept by saved.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val savedActions = rememberSavedActions(viewModel, saved, snackbar, wide, onOpen)
     LifecycleResumeEffect(viewModel) {
+        saved.tick()
         viewModel.act(PlannerAction.CheckLocation)
         onPauseOrDispose {}
     }
@@ -126,6 +133,8 @@ internal fun PlannerDestination(
                 if (!wide) onOpen()
             },
             onOpenTrip = onOpenTrip,
+            saved = kept,
+            savedActions = savedActions,
             modifier =
                 Modifier
                     .graphicsLayer { alpha = if (covered) 0f else 1f }
@@ -152,6 +161,7 @@ internal fun PlannerDestination(
                 )
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -179,9 +189,12 @@ internal fun PlannerScreen(
     onAction: (PlannerAction) -> Unit,
     onOpen: (Itinerary) -> Unit,
     onOpenTrip: (Leg.Transit) -> Unit,
+    saved: SavedState,
+    savedActions: SavedActions,
     modifier: Modifier = Modifier,
 ) {
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
     ObehyScreen(
         stringResource(R.string.planner_title),
         modifier = modifier,
@@ -190,6 +203,11 @@ internal fun PlannerScreen(
         scrollable = false,
         verticalArrangement = Arrangement.Top,
         actions = {
+            val from = state.query.from
+            val to = state.query.to
+            if (from != null && to != null) {
+                PinButton(saved.pinOf(state.query) != null, onClick = { savedActions.togglePin(from, to) })
+            }
             if (state.canReset) {
                 IconButton(onClick = { onAction(PlannerAction.Reset) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(Icons.Rounded.RestartAlt, contentDescription = stringResource(R.string.new_search))
@@ -200,7 +218,7 @@ internal fun PlannerScreen(
         val results: @Composable (Modifier) -> Unit = { paneModifier ->
             ResultsList(state, wide, onAction, onOpen, onTime = {
                 sheet = Sheet.Time
-            }, onOptions = { sheet = Sheet.Options }, paneModifier)
+            }, onOptions = { sheet = Sheet.Options }, saved, savedActions, paneModifier)
         }
         if (wide) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xl)) {
@@ -218,9 +236,18 @@ internal fun PlannerScreen(
                             onRetry = { onAction(PlannerAction.RetrySwaps) },
                         ),
                     onRestore = { onAction(PlannerAction.RestoreOriginal) },
+                    actions = { open ->
+                        JourneyActions(
+                            saved.isSaved(open.itinerary),
+                            onSave = { savedActions.toggleSaved(open, state.query) },
+                            onShare = { sharing = true },
+                        )
+                    },
                     Modifier.weight(1f),
                 )
             }
+            val open = state.open
+            if (sharing && open != null) ShareJourney(open, state.query, saved.shareCard) { sharing = false }
             // Beside the journey on a wide screen; on a narrow one, the journey's own screen shows them.
             state.alternatives?.let { alternatives ->
                 AlternativesSheet(
@@ -267,6 +294,8 @@ private fun ResultsList(
     onOpen: (Itinerary) -> Unit,
     onTime: () -> Unit,
     onOptions: () -> Unit,
+    saved: SavedState,
+    savedActions: SavedActions,
     modifier: Modifier = Modifier,
 ) {
     val loaded = state.results as? Results.Loaded
@@ -297,10 +326,13 @@ private fun ResultsList(
             }
             when (val results = state.results) {
                 Results.Idle -> {
-                    if (state.suggestions.isNotEmpty()) {
+                    savedJourneys(R.string.saved, saved.upcoming, measurer, savedActions)
+                    pinnedRoutes(saved.pinned, savedActions)
+                    val suggested = saved.notPinned(state.suggestions)
+                    if (suggested.isNotEmpty()) {
                         item(key = "suggested") { SectionTitle(R.string.suggested) }
                     }
-                    itemsIndexed(state.suggestions, key = {
+                    itemsIndexed(suggested, key = {
                         _,
                         it,
                         ->
@@ -309,11 +341,13 @@ private fun ResultsList(
                         SuggestionRow(
                             suggestion,
                             index,
-                            state.suggestions.size,
+                            suggested.size,
                             onClick = { onAction(PlannerAction.UseSuggestion(suggestion)) },
                             onLongClick = { onAction(PlannerAction.ForgetSuggestion(suggestion)) },
+                            onPin = { savedActions.togglePin(suggestion.from, suggestion.to) },
                         )
                     }
+                    savedJourneys(R.string.saved_earlier, saved.earlier, measurer, savedActions)
                 }
 
                 Results.Loading -> {
@@ -510,6 +544,7 @@ private fun SuggestionRow(
     count: Int,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onPin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -518,6 +553,7 @@ private fun SuggestionRow(
         shapes = ListItemDefaults.segmentedShapes(index, count),
         modifier = modifier,
         leadingContent = { Icon(Icons.Rounded.History, contentDescription = null) },
+        trailingContent = { PinButton(pinned = false, onClick = onPin) },
         onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             onLongClick()
@@ -566,6 +602,7 @@ private fun DetailPane(
     onReplan: () -> Unit,
     swaps: RideSwaps,
     onRestore: () -> Unit,
+    actions: @Composable (OpenJourney) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (open == null) {
@@ -580,7 +617,10 @@ private fun DetailPane(
         verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.m),
     ) {
         RouteMap(open.itinerary.legs, Modifier.fillMaxWidth().height(ObehyTheme.sizes.heroMap), interactive = true)
-        JourneySummary(open)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            JourneySummary(open, Modifier.weight(1f))
+            actions(open)
+        }
         JourneyBanner(open.itinerary, query.to?.label(), onReplan)
         OriginalJourneyChip(open.original != null, onRestore)
         ItineraryTimeline(

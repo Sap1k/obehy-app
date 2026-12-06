@@ -11,8 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -57,6 +60,7 @@ private const val AGO_EVERY_MS = 30_000L
 @Composable
 internal fun ItineraryDestination(
     viewModel: PlannerViewModel,
+    saved: SavedViewModel,
     covered: Boolean,
     onBack: () -> Unit,
     onMap: () -> Unit,
@@ -88,6 +92,10 @@ internal fun ItineraryDestination(
             }
         }
     }
+    // A saved journey keeps up with the times it's seen with.
+    val kept by saved.state.collectAsStateWithLifecycle()
+    LaunchedEffect(open.itinerary, open.fetchedAt) { saved.keep(open) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
     ItineraryScreen(
         open,
         state.query,
@@ -99,6 +107,9 @@ internal fun ItineraryDestination(
         onWhole = { viewModel.act(PlannerAction.ShowWholeJourney(it)) },
         onOpenTrip = onOpenTrip,
         onReplan = { viewModel.act(PlannerAction.Replan) },
+        saved = kept.isSaved(open.itinerary),
+        onSave = { saved.toggle(open, state.query) },
+        onShare = { sharing = true },
         swaps =
             RideSwaps(
                 state.swapStyle,
@@ -108,6 +119,7 @@ internal fun ItineraryDestination(
             ),
         onRestore = { viewModel.act(PlannerAction.RestoreOriginal) },
     )
+    if (sharing) ShareJourney(open, state.query, kept.shareCard) { sharing = false }
     state.alternatives?.let { alternatives ->
         AlternativesSheet(
             alternatives,
@@ -185,6 +197,9 @@ internal fun ItineraryScreen(
     onWhole: (Boolean) -> Unit,
     onOpenTrip: (Leg.Transit) -> Unit,
     onReplan: () -> Unit,
+    saved: Boolean,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
     modifier: Modifier = Modifier,
     swaps: RideSwaps? = null,
     onRestore: () -> Unit = {},
@@ -215,6 +230,7 @@ internal fun ItineraryScreen(
             scroll = scroll,
             actions = {
                 if (view.focused) WholeJourneyButton(view.framing == MapFraming.Whole, onWhole)
+                JourneyActions(saved, onSave, onShare)
             },
             header = {
                 JourneyHeader(open, title, query.to?.label(), onReplan)
@@ -290,7 +306,11 @@ internal fun JourneySummary(
         )
         Spacer(Modifier.weight(1f))
         Text(
-            if (open.failed) stringResource(R.string.refresh_failed) else ago(open.fetchedAt),
+            when {
+                open.gone -> stringResource(R.string.journey_gone)
+                open.failed -> stringResource(R.string.refresh_failed)
+                else -> ago(open.fetchedAt)
+            },
             style = MaterialTheme.typography.bodySmall,
             color = if (open.failed) MaterialTheme.colorScheme.error else quiet,
             maxLines = 1,
