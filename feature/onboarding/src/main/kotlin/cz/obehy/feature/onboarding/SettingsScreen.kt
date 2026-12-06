@@ -1,6 +1,5 @@
 package cz.obehy.feature.onboarding
 
-import android.content.pm.ApplicationInfo
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -38,7 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -54,6 +53,7 @@ import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.components.ChoiceList
 import cz.obehy.core.ui.components.limeFilterChipColors
 import kotlinx.serialization.Serializable
+import cz.obehy.core.ui.R as UiR
 
 @Serializable
 data object SettingsRoute
@@ -119,17 +119,13 @@ internal fun SettingsScreen(
         }
         Section(R.string.settings_theme) { ChoiceList(themeChoices.toItems(), settings.theme, onTheme) }
         Section(R.string.settings_history) { HistoryControls(onClearHistory) }
-        if (isDebuggable()) {
+        if (integerResource(UiR.integer.show_experiments) != 0) {
             Section(R.string.settings_experiments) { Experiments(settings, onVariant) }
         }
     }
 }
 
-@Composable
-private fun isDebuggable(): Boolean =
-    LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-
-/** Debug builds only: which variant of each open design question to show. Names are the code's own. */
+/** Debug and profile builds only (`show_experiments`): which variant of each open design question to show. Names are the code's own. */
 @Composable
 private fun Experiments(
     settings: AppSettings,

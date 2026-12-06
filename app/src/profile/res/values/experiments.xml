@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The design variants are picked in Settings in this build. -->
+    <integer name="show_experiments">1</integer>
+</resources>

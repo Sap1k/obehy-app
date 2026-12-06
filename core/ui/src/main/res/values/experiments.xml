@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Whether Settings offers the design variants (cz.obehy.core.model.Experiment). The app turns it on in its debug and profile builds. -->
+    <integer name="show_experiments">0</integer>
+</resources>
