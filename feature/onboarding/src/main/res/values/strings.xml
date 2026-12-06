@@ -49,6 +49,7 @@
     <string name="server_retry">Try again</string>
     <string name="settings_theme">Appearance</string>
     <string name="settings_history">Your searches</string>
+    <string name="settings_experiments">Experiments</string>
     <string name="history_body">Past searches are kept on this phone only. They are how we suggest journeys.</string>
     <string name="history_clear">Clear search history</string>
     <string name="history_clear_title">Clear your search history?</string>

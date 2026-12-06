@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import cz.obehy.core.model.AppMode
 import cz.obehy.core.model.AppSettings
+import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.SearchOptions
 import cz.obehy.core.model.ThemeMode
 import cz.obehy.core.model.TransportType
@@ -31,6 +32,10 @@ class SettingsRepository
                     customMotisUrl = prefs[MOTIS_URL],
                     onboardingFinished = prefs[ONBOARDED] ?: false,
                     theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: ThemeMode.System,
+                    experiments =
+                        Experiment.entries
+                            .mapNotNull { e -> prefs[e.key]?.takeIf { it in e.variants }?.let { e to it } }
+                            .toMap(),
                 )
             }
 
@@ -47,6 +52,13 @@ class SettingsRepository
 
         suspend fun setTheme(theme: ThemeMode) {
             store.edit { it[THEME] = theme.name }
+        }
+
+        suspend fun setVariant(
+            experiment: Experiment,
+            variant: String,
+        ) {
+            store.edit { it[experiment.key] = variant }
         }
 
         suspend fun finishOnboarding() {
@@ -99,6 +111,8 @@ class SettingsRepository
                 this[MODE] == "Transitous" -> AppMode.MotisOnly
                 else -> null
             }
+
+        private val Experiment.key get() = stringPreferencesKey("experiment_$name")
 
         private companion object {
             val MODE = stringPreferencesKey("mode")

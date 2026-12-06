@@ -49,6 +49,7 @@
     <string name="server_retry">Zkusit znovu</string>
     <string name="settings_theme">Vzhled</string>
     <string name="settings_history">Vaše hledání</string>
+    <string name="settings_experiments">Experimenty</string>
     <string name="history_body">Minulá hledání zůstávají jen v tomto telefonu. Podle nich navrhujeme spojení.</string>
     <string name="history_clear">Vymazat historii hledání</string>
     <string name="history_clear_title">Vymazat historii hledání?</string>

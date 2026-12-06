@@ -1,5 +1,6 @@
 package cz.obehy.feature.onboarding
 
+import android.content.pm.ApplicationInfo
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -44,10 +47,12 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import cz.obehy.core.model.AppMode
 import cz.obehy.core.model.AppSettings
+import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.ThemeMode
 import cz.obehy.core.ui.ObehyScreen
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.components.ChoiceList
+import cz.obehy.core.ui.components.limeFilterChipColors
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -68,6 +73,7 @@ private fun SettingsDestination(
         settings,
         onMode = viewModel::choose,
         onTheme = viewModel::choose,
+        onVariant = viewModel::choose,
         onClearHistory = viewModel::clearHistory,
         onOwnServer = server::open,
         onResetServer = server::reset,
@@ -91,6 +97,7 @@ internal fun SettingsScreen(
     settings: AppSettings,
     onMode: (AppMode) -> Unit,
     onTheme: (ThemeMode) -> Unit,
+    onVariant: (Experiment, String) -> Unit,
     onClearHistory: () -> Unit,
     onOwnServer: () -> Unit,
     onResetServer: () -> Unit,
@@ -112,6 +119,41 @@ internal fun SettingsScreen(
         }
         Section(R.string.settings_theme) { ChoiceList(themeChoices.toItems(), settings.theme, onTheme) }
         Section(R.string.settings_history) { HistoryControls(onClearHistory) }
+        if (isDebuggable()) {
+            Section(R.string.settings_experiments) { Experiments(settings, onVariant) }
+        }
+    }
+}
+
+@Composable
+private fun isDebuggable(): Boolean =
+    LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+/** Debug builds only: which variant of each open design question to show. Names are the code's own. */
+@Composable
+private fun Experiments(
+    settings: AppSettings,
+    onVariant: (Experiment, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s)) {
+        Experiment.entries.forEach { experiment ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = ObehyTheme.spacing.s),
+                horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(experiment.name, Modifier.weight(1f))
+                experiment.variants.forEach { variant ->
+                    FilterChip(
+                        selected = settings.variant(experiment) == variant,
+                        onClick = { onVariant(experiment, variant) },
+                        label = { Text(variant) },
+                        colors = limeFilterChipColors(),
+                    )
+                }
+            }
+        }
     }
 }
 

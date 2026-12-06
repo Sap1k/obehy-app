@@ -6,6 +6,7 @@ import cz.obehy.core.data.SearchHistoryRepository
 import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.model.AppMode
 import cz.obehy.core.model.AppSettings
+import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +32,13 @@ class SetupViewModel
 
         fun choose(theme: ThemeMode) {
             viewModelScope.launch { settings.setTheme(theme) }
+        }
+
+        fun choose(
+            experiment: Experiment,
+            variant: String,
+        ) {
+            viewModelScope.launch { settings.setVariant(experiment, variant) }
         }
 
         fun clearHistory() {

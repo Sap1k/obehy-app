@@ -47,11 +47,16 @@ data class AppSettings(
     val customMotisUrl: String? = null,
     val onboardingFinished: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
+    /** The variants picked on a debug build; see [Experiment]. */
+    val experiments: Map<Experiment, String> = emptyMap(),
 ) {
     val isOnboarded: Boolean get() = onboardingFinished && mode != null
 
     private val provider get() = mode?.provider ?: RoutingProvider.Transitous
     private val customServer get() = customMotisUrl.takeIf { mode == AppMode.MotisOnly }
+
+    /** Which way to build what [experiment] asks about. */
+    fun variant(experiment: Experiment): String = experiments[experiment] ?: experiment.variants.first()
 
     /** Where journeys are planned. */
     val motisUrl: String get() = customServer ?: provider.baseUrl
