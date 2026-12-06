@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="follow_journey">Follow</string>
+    <string name="unfollow_journey">Stop following</string>
+    <string name="follow_denied">Turn on notifications for Oběhy to follow a journey.</string>
+</resources>

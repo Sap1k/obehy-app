@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,6 +96,9 @@ import java.time.Instant
 internal fun PlannerDestination(
     viewModel: PlannerViewModel,
     saved: SavedViewModel,
+    follow: FollowViewModel,
+    openFollowed: Boolean,
+    onFollowedOpen: () -> Unit,
     onOpen: () -> Unit,
     onOpenTrip: (Leg.Transit) -> Unit,
 ) {
@@ -102,6 +106,17 @@ internal fun PlannerDestination(
     // The list comes back to its place only if it first appears with its results.
     if (state.restoring) return
     val wide = isWideWindow()
+    // Its notification was tapped: the followed journey opens as a saved one does.
+    val openJourney by rememberUpdatedState(onOpen)
+    val opened by rememberUpdatedState(onFollowedOpen)
+    LaunchedEffect(openFollowed) {
+        if (!openFollowed) return@LaunchedEffect
+        follow.journey()?.let {
+            viewModel.act(PlannerAction.OpenSaved(it))
+            if (!wide) openJourney()
+        }
+        opened()
+    }
     val search = state.placeSearch
     // Back from the journeys found is back to the search as it was typed, not out of the app.
     BackHandler(enabled = state.results != Results.Idle) { viewModel.act(PlannerAction.CloseResults) }
@@ -123,6 +138,8 @@ internal fun PlannerDestination(
     var shown by remember { mutableStateOf(search) }
     if (search != null) shown = search
     val covered = picker.isIdle && picker.currentState
+    // Beside the results the journey has no screen of its own: it's followed from here.
+    val following = state.open?.takeIf { wide }?.let { rememberJourneyFollow(follow, it, state.query) }
     Box(Modifier.fillMaxSize()) {
         PlannerScreen(
             state,
@@ -135,6 +152,8 @@ internal fun PlannerDestination(
             onOpenTrip = onOpenTrip,
             saved = kept,
             savedActions = savedActions,
+            following = following?.following,
+            onFollow = following?.onToggle ?: {},
             modifier =
                 Modifier
                     .graphicsLayer { alpha = if (covered) 0f else 1f }
@@ -192,6 +211,9 @@ internal fun PlannerScreen(
     saved: SavedState,
     savedActions: SavedActions,
     modifier: Modifier = Modifier,
+    /** Whether the journey open beside the results is followed; null when it can't be. */
+    following: Boolean? = null,
+    onFollow: () -> Unit = {},
 ) {
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var sharing by rememberSaveable { mutableStateOf(false) }
@@ -241,6 +263,8 @@ internal fun PlannerScreen(
                             saved.isSaved(open.itinerary),
                             onSave = { savedActions.toggleSaved(open, state.query) },
                             onShare = { sharing = true },
+                            following = following,
+                            onFollow = onFollow,
                         )
                     },
                     Modifier.weight(1f),

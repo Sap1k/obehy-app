@@ -61,6 +61,7 @@ private const val AGO_EVERY_MS = 30_000L
 internal fun ItineraryDestination(
     viewModel: PlannerViewModel,
     saved: SavedViewModel,
+    follow: FollowViewModel,
     covered: Boolean,
     onBack: () -> Unit,
     onMap: () -> Unit,
@@ -95,6 +96,7 @@ internal fun ItineraryDestination(
     // A saved journey keeps up with the times it's seen with.
     val kept by saved.state.collectAsStateWithLifecycle()
     LaunchedEffect(open.itinerary, open.fetchedAt) { saved.keep(open) }
+    val following = rememberJourneyFollow(follow, open, state.query)
     var sharing by rememberSaveable { mutableStateOf(false) }
     ItineraryScreen(
         open,
@@ -110,6 +112,8 @@ internal fun ItineraryDestination(
         saved = kept.isSaved(open.itinerary),
         onSave = { saved.toggle(open, state.query) },
         onShare = { sharing = true },
+        following = following.following,
+        onFollow = following.onToggle,
         swaps =
             RideSwaps(
                 state.swapStyle,
@@ -201,6 +205,9 @@ internal fun ItineraryScreen(
     onSave: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Whether its notification is up; null when it can't be followed (it's a plan for later, or over). */
+    following: Boolean? = null,
+    onFollow: () -> Unit = {},
     swaps: RideSwaps? = null,
     onRestore: () -> Unit = {},
 ) {
@@ -230,7 +237,7 @@ internal fun ItineraryScreen(
             scroll = scroll,
             actions = {
                 if (view.focused) WholeJourneyButton(view.framing == MapFraming.Whole, onWhole)
-                JourneyActions(saved, onSave, onShare)
+                JourneyActions(saved, onSave, onShare, following = following, onFollow = onFollow)
             },
             header = {
                 JourneyHeader(open, title, query.to?.label(), onReplan)

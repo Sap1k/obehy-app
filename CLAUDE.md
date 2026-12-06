@@ -29,6 +29,8 @@ app ──► feature:* ──► core:data ──► core:network ──► cor
   saved and shared journeys), `trip`, `departures` (stop boards), `map` (live map), `onboarding` (with Settings).
   **A feature never depends on another feature** (the build fails if it does). Shared code goes down into a core
   module; moving between features is navigation, wired in `app`.
+  `feature:follow` has no screen: it is the notification that follows a journey as it goes (`FollowService`),
+  which reads the journey a screen put into `FollowedJourneyRepository` (`core:data`).
 - `app`: the activity, the navigation shell (`ObehyShell`), Hilt application.
 - `lint-rules`: our Android Lint checks (below).
 

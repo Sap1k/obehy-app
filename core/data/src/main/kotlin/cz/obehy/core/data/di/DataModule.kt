@@ -87,6 +87,13 @@ object DataModule {
         @ApplicationContext context: Context,
     ): File = File(context.noBackupFilesDir, "session")
 
+    /** The journey being followed; like the session, it stays on this phone. */
+    @Provides
+    @Named("follow")
+    fun followedJourneyFile(
+        @ApplicationContext context: Context,
+    ): File = File(context.noBackupFilesDir, "followed-journey.json")
+
     @Provides
     @Singleton
     fun motisApi(

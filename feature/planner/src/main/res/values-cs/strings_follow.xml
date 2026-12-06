@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="follow_journey">Sledovat</string>
+    <string name="unfollow_journey">Přestat sledovat</string>
+    <string name="follow_denied">Ke sledování cesty zapněte Oběhům oznámení.</string>
+</resources>

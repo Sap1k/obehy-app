@@ -249,8 +249,11 @@ internal fun JourneyActions(
     onSave: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
+    following: Boolean? = null,
+    onFollow: () -> Unit = {},
 ) {
     Row(modifier) {
+        if (following != null) FollowButton(following, onFollow)
         FilledIconToggleButton(
             saved,
             { onSave() },

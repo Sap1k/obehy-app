@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="follow_channel">Průběh cesty</string>
+    <string name="follow_channel_about">Kde na sledované cestě právě jste a co vás čeká.</string>
+    <string name="follow_stop">Ukončit</string>
+
+    <string name="follow_leave">Vyjděte v %s</string>
+    <string name="follow_ride_at">%1$s v %2$s</string>
+    <string name="follow_ride_from_at">%1$s ze zastávky %2$s v %3$s</string>
+    <string name="follow_from">Ze zastávky %s</string>
+    <string name="follow_platform">nástupiště %s</string>
+    <string name="follow_late">zpoždění %d min</string>
+    <string name="follow_walk_to">Pěšky: %s</string>
+    <string name="follow_walk_to_end">Pěšky do cíle</string>
+    <string name="follow_arrive">V cíli v %s</string>
+    <string name="follow_get_off">Výstup: %s</string>
+    <string name="follow_arrives">příjezd %s</string>
+    <plurals name="follow_in_stops">
+        <item quantity="one">příští zastávka</item>
+        <item quantity="few">za %d zastávky</item>
+        <item quantity="many">za %d zastávky</item>
+        <item quantity="other">za %d zastávek</item>
+    </plurals>
+    <string name="follow_change">Přestup %1$s: %2$s</string>
+    <string name="follow_arrived">Jste v cíli</string>
+    <string name="follow_cancelled">%s nejede</string>
+    <string name="follow_missed">%1$s nestihnete o %2$s</string>
+    <string name="follow_ride">%1$s %2$s</string>
+    <string name="follow_step_ride">%1$s %2$s → %3$s %4$s</string>
+    <string name="follow_step_walk">%1$s Pěšky %2$s</string>
+    <string name="follow_hours">%1$d h %2$d min</string>
+    <string name="follow_minutes">%d min</string>
+    <!-- The times couldn't be brought up to date since then. -->
+    <string name="follow_as_of">Stav z %s</string>
+</resources>

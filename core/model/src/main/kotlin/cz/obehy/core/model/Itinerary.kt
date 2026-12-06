@@ -260,14 +260,14 @@ sealed interface JourneyStage {
     ) : JourneyStage
 }
 
-/** The stage of these legs at [now]; null before they start and once they're over. */
-fun List<Leg>.stageAt(now: Instant): JourneyStage? {
-    if (isEmpty() || now < first().start.expected || now >= last().end.expected) return null
-    return when (val leg = first { now < it.end.expected }) {
-        is Leg.Walk -> JourneyStage.Walking(leg)
-        is Leg.Transit -> if (now < leg.start.expected) JourneyStage.Waiting(leg) else JourneyStage.Riding(leg)
+/** The stage of these legs at [now], as [momentAt] has it; null before they start and once they're over. */
+fun List<Leg>.stageAt(now: Instant): JourneyStage? =
+    when (val moment = momentAt(now)) {
+        is JourneyMoment.Walking -> JourneyStage.Walking(moment.walk)
+        is JourneyMoment.Waiting -> JourneyStage.Waiting(moment.ride)
+        is JourneyMoment.Riding -> JourneyStage.Riding(moment.ride)
+        is JourneyMoment.Ahead, JourneyMoment.Over -> null
     }
-}
 
 /**
  * The time a row of a timeline stands for, and the stretch of time it covers: [from] and [to] are

@@ -25,6 +25,7 @@ import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -50,6 +51,7 @@ import cz.obehy.feature.onboarding.SettingsRoute
 import cz.obehy.feature.onboarding.settingsScreen
 import cz.obehy.feature.planner.JourneyMapRoute
 import cz.obehy.feature.planner.PlannerRoute
+import cz.obehy.feature.planner.openFollowedJourney
 import cz.obehy.feature.planner.plannerScreen
 import cz.obehy.feature.trip.TripMapRoute
 import cz.obehy.feature.trip.TripRoute
@@ -119,6 +121,8 @@ private val NavDestination.isFullMap: Boolean
 fun ObehyShell(
     mode: AppMode,
     liveMap: LiveMapSource,
+    openFollowed: Boolean,
+    onFollowedOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val nav = rememberNavController()
@@ -206,6 +210,14 @@ fun ObehyShell(
                 settingsScreen()
                 departuresScreen(nav) { trip, title, from -> nav.navigateToTrip(TripRoute.of(trip, title, from)) }
                 mapScreen()
+            }
+            // The followed journey's notification was tapped: its screen, from wherever the app was.
+            val opened by rememberUpdatedState(onFollowedOpen)
+            LaunchedEffect(openFollowed) {
+                if (openFollowed) {
+                    nav.openFollowedJourney()
+                    opened()
+                }
             }
             // Tabs are peers, with nothing to morph into: leaving one back to the start is the
             // same fade as switching tabs, once the gesture is done, with no preview to drag.
