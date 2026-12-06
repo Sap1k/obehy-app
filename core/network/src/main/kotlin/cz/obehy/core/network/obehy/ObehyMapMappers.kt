@@ -1,6 +1,8 @@
 package cz.obehy.core.network.obehy
 
 import cz.obehy.core.model.BoardSide
+import cz.obehy.core.model.BoardSource
+import cz.obehy.core.model.BoardStop
 import cz.obehy.core.model.CallFlag
 import cz.obehy.core.model.HitKind
 import cz.obehy.core.model.LatLon
@@ -109,6 +111,34 @@ fun ObehyStops.toLiveStops(): List<LiveStop> =
         LiveStop(stop.locationId, stop.name, LatLon(lat, lon), stop.modes.mapTo(mutableSetOf(), ::obehyMode))
     }
 
+/**
+ * These stop places as stops to look a board up for. A station and the stop in front of it are one
+ * board, so they are one row here: the first of them, with every mode of the group.
+ */
+fun ObehyStops.toBoardStops(): List<BoardStop> {
+    val seen = mutableSetOf<String>()
+    return stops.mapNotNull { stop ->
+        val lat = stop.latitude ?: return@mapNotNull null
+        val lon = stop.longitude ?: return@mapNotNull null
+        val members = stop.group?.map { it.locationId }.orEmpty()
+        if (stop.locationId in seen) return@mapNotNull null
+        seen += members
+        seen += stop.locationId
+        BoardStop(
+            source = BoardSource.Obehy,
+            id = stop.locationId,
+            name = stop.name,
+            area = stop.municipality?.takeIf { !stop.name.startsWith(it) },
+            lat = lat,
+            lon = lon,
+            modes = stop.allModes().mapTo(mutableSetOf(), ::obehyMode),
+        )
+    }
+}
+
+/** The modes of this stop place and of the rest of its group, as the API names them. */
+fun ObehyStop.allModes(): Set<String> = (modes + group.orEmpty().flatMap { it.modes }).toSet()
+
 /** This board ([side]: what it was asked for) for a stop sheet, its notices in [language]. */
 fun ObehyDepartures.toBoard(
     language: String,
@@ -122,7 +152,7 @@ fun ObehyDepartures.toBoard(
                 stop.locationId,
                 stop.name,
                 if (lat != null && lon != null) LatLon(lat, lon) else LatLon(0.0, 0.0),
-                stop.modes.mapTo(mutableSetOf(), ::obehyMode),
+                stop.allModes().mapTo(mutableSetOf(), ::obehyMode),
             ),
         departures =
             (if (side == BoardSide.Arrivals) arrivals else departures).map { row ->
@@ -142,12 +172,14 @@ fun ObehyDepartures.toBoard(
                     // A train's number; other trips' are only the timetable's internal ones.
                     number = row.tripShortName?.takeIf { row.line.mode == "rail" && it != row.line.shortName },
                     stepFree = row.stepFree == STEP_FREE,
+                    key = "${row.tripId}/${row.serviceDate}/${row.locationId.orEmpty()}/${row.sequence ?: ""}",
                 )
             },
         at = instant(generatedAt),
         side = side,
         next = next,
         notices = alerts.filter { it.alertId in stopAlerts }.map { it.toAlert(language) },
+        until = until?.let(::instant),
     )
 }
 
@@ -182,7 +214,9 @@ fun ObehyTrip.toTripDetail(language: String): TripDetail {
     val last = stops.last().call
     val start = requireNotNull(first.departure ?: first.arrival) { "a trip without a first time" }
     val end = requireNotNull(last.arrival ?: last.departure) { "a trip without a last time" }
-    val name = listOfNotNull(line?.shortName, tripShortName?.takeIf { it != line?.shortName }).joinToString(" ")
+    // A train's number; other trips' are only the timetable's internal ones.
+    val number = tripShortName?.takeIf { it != line?.shortName && (line == null || line.mode == "rail") }
+    val name = listOfNotNull(line?.shortName, number).joinToString(" ")
     val ride =
         Leg.Transit(
             mode = obehyMode(line?.mode),
@@ -194,8 +228,9 @@ fun ObehyTrip.toTripDetail(language: String): TripDetail {
             line = line?.shortName ?: tripShortName,
             headsign = headsign,
             agency = null,
-            color = line?.color,
-            textColor = line?.textColor,
+            // Without the "#", as a ride's colours are everywhere else.
+            color = line?.color?.removePrefix("#"),
+            textColor = line?.textColor?.removePrefix("#"),
             accessible = null,
             cancelled = realtime?.lifecycle == CANCELLED,
             tripId = null,

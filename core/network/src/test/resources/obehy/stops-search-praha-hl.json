@@ -1,0 +1,75 @@
+{
+ "release_id": "20261205T043612Z-ab1a8046ba5c",
+ "generated_at": "2026-12-06T01:06:54.301774+01:00",
+ "stops": [
+  {
+   "location_id": "jdf:stop:23427",
+   "name": "Praha,Hlavní",
+   "kind": "stop_place",
+   "domain": "surface",
+   "municipality": "Praha",
+   "district": "Hlavní",
+   "latitude": 50.046730000000004,
+   "longitude": 14.486984999999999,
+   "coordinate_precision": "exact",
+   "distance_m": null,
+   "modes": [
+    "bus"
+   ],
+   "group": null
+  },
+  {
+   "location_id": "jdf:stop:19238",
+   "name": "Praha,Hloubětín",
+   "kind": "stop_place",
+   "domain": "surface",
+   "municipality": "Praha",
+   "district": "Hloubětín",
+   "latitude": 50.106264428571436,
+   "longitude": 14.537106257142856,
+   "coordinate_precision": "exact",
+   "distance_m": null,
+   "modes": [
+    "metro",
+    "tram",
+    "bus"
+   ],
+   "group": null
+  },
+  {
+   "location_id": "czptt:stop:CZ:57076",
+   "name": "Praha hlavní nádraží",
+   "kind": "stop_place",
+   "domain": "heavy_rail",
+   "municipality": null,
+   "district": null,
+   "latitude": 50.08309,
+   "longitude": 14.435978,
+   "coordinate_precision": "exact",
+   "distance_m": null,
+   "modes": [
+    "rail"
+   ],
+   "group": [
+    {
+     "location_id": "czptt:stop:CZ:57076",
+     "name": "Praha hlavní nádraží",
+     "domain": "heavy_rail",
+     "modes": [
+      "rail"
+     ]
+    },
+    {
+     "location_id": "jdf:stop:30105",
+     "name": "Praha,Hlavní nádraží",
+     "domain": "surface",
+     "modes": [
+      "metro",
+      "tram",
+      "bus"
+     ]
+    }
+   ]
+  }
+ ]
+}

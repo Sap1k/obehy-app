@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="departures_title">Odjezdy</string>
+    <string name="departures_search_hint">Hledat zastávku</string>
+    <string name="departures_search_clear">Smazat</string>
+    <string name="departures_search_failed">Zastávky se nepodařilo vyhledat.</string>
+    <string name="departures_none">Žádná zastávka nenalezena</string>
+    <string name="departures_retry">Zkusit znovu</string>
+    <string name="departures_empty">Najděte zastávku a uvidíte, co z ní jede.</string>
+    <string name="departures_favourites">Oblíbené</string>
+    <string name="departures_favourite_add">Přidat do oblíbených</string>
+    <string name="departures_favourite_remove">Odebrat z oblíbených</string>
+    <string name="departures_nearby">Poblíž</string>
+    <string name="departures_nearby_ask">Zastávky poblíž</string>
+    <string name="departures_nearby_ask_body">Povolte polohu a uvidíte je tady.</string>
+    <string name="departures_nearby_blocked_body">Poloha je zakázaná. Povolte ji v nastavení systému.</string>
+    <string name="departures_nearby_off">Poloha je vypnutá</string>
+    <string name="departures_nearby_off_body">Zapněte ji a uvidíte zastávky poblíž.</string>
+    <string name="departures_recent">Naposledy otevřené</string>
+    <string name="departures_recent_clear">Vymazat</string>
+    <string name="departures_forget">Zapomenout</string>
+    <string name="departures_distance_metres">%d m</string>
+    <string name="departures_distance_kilometres">%.1f km</string>
+    <string name="departures_board_now">Teď</string>
+    <string name="departures_board_show">Zobrazit</string>
+    <string name="departures_board_today">Dnes</string>
+    <string name="departures_board_tomorrow">Zítra</string>
+    <string name="departures_board_date_pattern">EEE d. M.</string>
+    <string name="departures_board_from">%1$s %2$s</string>
+    <string name="departures_board_platform">Nástupiště %s</string>
+    <string name="departures_board_empty">Žádné odjezdy</string>
+    <string name="departures_board_empty_arrivals">Žádné příjezdy</string>
+    <string name="departures_board_later">Pozdější odjezdy</string>
+    <string name="departures_board_later_arrivals">Pozdější příjezdy</string>
+    <string name="departures_board_failed">Odjezdy se nepodařilo načíst.</string>
+    <string name="departures_board_failed_arrivals">Příjezdy se nepodařilo načíst.</string>
+    <string name="departures_board_filtered_empty">Filtru nic neodpovídá</string>
+    <string name="departures_board_show_all">Zobrazit vše</string>
+</resources>

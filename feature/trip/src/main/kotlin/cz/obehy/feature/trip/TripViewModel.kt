@@ -31,7 +31,8 @@ private const val MILLIS_PER_SECOND = 1_000L
 private const val DETAILS_GRACE_MS = 1_500L
 
 internal data class TripState(
-    val motisTripId: String,
+    /** What tells this trip from any other: its shared elements are keyed by it. */
+    val key: String,
     val title: String,
     val trip: TripDetail? = null,
     val composition: Composition? = null,
@@ -50,9 +51,15 @@ internal class TripViewModel
         private val trips: TripRepository,
     ) : ViewModel() {
         private val route = saved.toRoute<TripRoute>()
-        private val request = TripRequest(route.motisTripId, route.fromStopId, route.toStopId)
-        private val ahead = trips.fetchedAhead(request)
-        private val local = MutableStateFlow(TripState(route.motisTripId, route.title, trip = ahead))
+
+        /** A ride on a journey: MOTIS's trip, Oběhy's details on top. Null for a trip a board named. */
+        private val request =
+            route.motisTripId
+                ?.takeIf {
+                    route.near == null
+                }?.let { TripRequest(it, route.fromStopId, route.toStopId) }
+        private val ahead = request?.let(trips::fetchedAhead)
+        private val local = MutableStateFlow(TripState(route.key, route.title, trip = ahead))
         private var composition: Job? = null
         private var updating = false
 
@@ -65,6 +72,10 @@ internal class TripViewModel
         /** The plain trip unless it's here already, then what's only known once a trip is opened. */
         fun load() {
             local.update { it.copy(failed = false) }
+            if (request == null) {
+                loadOpened()
+                return
+            }
             viewModelScope.launch {
                 val plain = trips.plain(request).getOrNull()
                 if (plain == null) {
@@ -94,6 +105,16 @@ internal class TripViewModel
             }
         }
 
+        /** A trip a board named, whole from the board's own source, ridden from the board's stop. */
+        private fun loadOpened() {
+            val ref = route.ref
+            viewModelScope.launch {
+                val opened = ref?.let { trips.opened(it).getOrNull() }?.boardingAt(route.nearPosition)
+                local.update { it.copy(trip = opened ?: it.trip, failed = opened == null && it.trip == null) }
+                opened?.info?.takeIf { it.hasComposition }?.let(::watchComposition)
+            }
+        }
+
         /** Fresh times; [asked] when the user pulled for them, not the screen's own timer. */
         fun refresh(asked: Boolean = true) {
             val trip = local.value.trip ?: return
@@ -101,7 +122,12 @@ internal class TripViewModel
             updating = true
             local.update { it.copy(refreshing = asked) }
             viewModelScope.launch {
-                val fresh = trips.refresh(trip, route.motisTripId).getOrNull()
+                val fresh =
+                    if (request != null) {
+                        trips.refresh(trip, request.motisTripId).getOrNull()
+                    } else {
+                        route.ref?.let { trips.opened(it).getOrNull() }?.boardingAt(route.nearPosition)
+                    }
                 updating = false
                 local.update { it.copy(trip = fresh ?: it.trip, refreshing = false) }
             }

@@ -70,7 +70,8 @@ class MotisApi(
 
     /**
      * The next [n] departures from [stopId] (a stop or a station), or with [arriveBy] arrivals at
-     * it, with realtime; from [pageCursor] on (a previous answer's `nextPageCursor`).
+     * it, with realtime; from [pageCursor] on (a previous answer's `nextPageCursor`), or from
+     * [time] rather than now.
      */
     suspend fun stopTimes(
         stopId: String,
@@ -78,13 +79,16 @@ class MotisApi(
         language: String? = null,
         arriveBy: Boolean = false,
         pageCursor: String? = null,
+        time: Instant? = null,
     ): MotisStopTimes =
         client
             .get("${baseUrl()}api/v6/stoptimes") {
                 parameter("stopId", stopId)
                 parameter("n", n)
                 if (arriveBy) parameter("arriveBy", true)
-                pageCursor?.let { parameter("pageCursor", it) }
+                // Asked for arrivals, MOTIS would go back in time from the start; a cursor says its own way.
+                if (pageCursor != null) parameter("pageCursor", pageCursor) else parameter("direction", "LATER")
+                time?.let { parameter("time", it.truncatedTo(ChronoUnit.SECONDS).toString()) }
                 language?.let { parameter("language", it) }
             }.body()
 

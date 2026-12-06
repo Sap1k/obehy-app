@@ -34,15 +34,27 @@ fun <T> SegmentedRows(
         modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        items.forEachIndexed { index, item ->
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(ListItemDefaults.segmentedShapes(index, items.size).shape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer),
-            ) { row(item) }
-        }
+        items.forEachIndexed { index, item -> SegmentedRow(index, items.size) { row(item) } }
     }
+}
+
+/**
+ * One tile of a group of [count], the [index]th: for a list that lays its rows out itself (a lazy
+ * one), [SegmentedGap][ListItemDefaults.SegmentedGap] apart.
+ */
+@Composable
+fun SegmentedRow(
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(ListItemDefaults.segmentedShapes(index, count).shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer),
+    ) { content() }
 }
 
 /** A line of information in a [SegmentedRows]: a small icon on a cookie, the text beside it. */

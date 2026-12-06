@@ -12,7 +12,10 @@ import cz.obehy.core.data.HistoryDatabase
 import cz.obehy.core.data.JourneySearchDao
 import cz.obehy.core.data.LocationRepository
 import cz.obehy.core.data.MotisServerChecker
+import cz.obehy.core.data.RoomSavedStopStore
 import cz.obehy.core.data.RoomSearchHistoryStore
+import cz.obehy.core.data.SavedStopDao
+import cz.obehy.core.data.SavedStopStore
 import cz.obehy.core.data.SearchHistoryStore
 import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.network.MotisJson
@@ -51,6 +54,9 @@ object DataModule {
 
     @Provides
     internal fun journeySearches(database: HistoryDatabase): JourneySearchDao = database.searches()
+
+    @Provides
+    internal fun savedStops(database: HistoryDatabase): SavedStopDao = database.stops()
 
     /** Where answers are decoded and worked through, so a screen's animations keep their frames. */
     @Provides
@@ -102,4 +108,7 @@ internal interface LocationModule {
 
     @Binds
     fun searchHistory(store: RoomSearchHistoryStore): SearchHistoryStore
+
+    @Binds
+    fun savedStops(store: RoomSavedStopStore): SavedStopStore
 }

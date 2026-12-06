@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="departures_title">Departures</string>
+    <string name="departures_search_hint">Search for a stop</string>
+    <string name="departures_search_clear">Clear</string>
+    <string name="departures_search_failed">Couldn’t search for stops.</string>
+    <string name="departures_none">No stops found</string>
+    <string name="departures_retry">Try again</string>
+    <string name="departures_empty">Find a stop to see what leaves from it.</string>
+    <string name="departures_favourites">Favourites</string>
+    <string name="departures_favourite_add">Add to favourites</string>
+    <string name="departures_favourite_remove">Remove from favourites</string>
+    <string name="departures_nearby">Near you</string>
+    <string name="departures_nearby_ask">Stops near you</string>
+    <string name="departures_nearby_ask_body">Allow location to see them here.</string>
+    <string name="departures_nearby_blocked_body">Location is blocked. Allow it in the system settings.</string>
+    <string name="departures_nearby_off">Location is off</string>
+    <string name="departures_nearby_off_body">Turn it on to see stops near you.</string>
+    <string name="departures_recent">Recent</string>
+    <string name="departures_recent_clear">Clear</string>
+    <string name="departures_forget">Forget</string>
+    <string name="departures_distance_metres">%d m</string>
+    <string name="departures_distance_kilometres">%.1f km</string>
+    <string name="departures_board_now">Now</string>
+    <string name="departures_board_show">Show</string>
+    <string name="departures_board_today">Today</string>
+    <string name="departures_board_tomorrow">Tomorrow</string>
+    <string name="departures_board_date_pattern">EEE d MMM</string>
+    <string name="departures_board_from">%1$s %2$s</string>
+    <string name="departures_board_platform">Platform %s</string>
+    <string name="departures_board_empty">No departures</string>
+    <string name="departures_board_empty_arrivals">No arrivals</string>
+    <string name="departures_board_later">Later departures</string>
+    <string name="departures_board_later_arrivals">Later arrivals</string>
+    <string name="departures_board_failed">Couldn’t load the departures.</string>
+    <string name="departures_board_failed_arrivals">Couldn’t load the arrivals.</string>
+    <string name="departures_board_filtered_empty">Nothing matches the filter</string>
+    <string name="departures_board_show_all">Show all</string>
+</resources>

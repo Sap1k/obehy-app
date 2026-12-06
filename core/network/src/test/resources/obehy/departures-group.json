@@ -1,0 +1,204 @@
+{
+ "release_id": "20261205T043612Z-ab1a8046ba5c",
+ "generated_at": "2026-12-06T01:20:55.083552+01:00",
+ "stop": {
+  "location_id": "czptt:stop:CZ:57076",
+  "name": "Praha hlavní nádraží",
+  "kind": "stop_place",
+  "domain": "heavy_rail",
+  "municipality": null,
+  "district": null,
+  "latitude": 50.08309,
+  "longitude": 14.435978,
+  "coordinate_precision": "exact",
+  "distance_m": null,
+  "modes": [
+   "rail"
+  ],
+  "group": [
+   {
+    "location_id": "czptt:stop:CZ:57076",
+    "name": "Praha hlavní nádraží",
+    "domain": "heavy_rail",
+    "modes": [
+     "rail"
+    ]
+   },
+   {
+    "location_id": "jdf:stop:30105",
+    "name": "Praha,Hlavní nádraží",
+    "domain": "surface",
+    "modes": [
+     "metro",
+     "tram",
+     "bus"
+    ]
+   }
+  ]
+ },
+ "stops": [
+  {
+   "location_id": "czptt:stop:CZ:57076",
+   "name": "Praha hlavní nádraží",
+   "kind": "stop_place",
+   "domain": "heavy_rail",
+   "municipality": null,
+   "district": null,
+   "latitude": 50.08309,
+   "longitude": 14.435978,
+   "coordinate_precision": "exact",
+   "distance_m": null,
+   "modes": [
+    "rail"
+   ],
+   "group": [
+    {
+     "location_id": "czptt:stop:CZ:57076",
+     "name": "Praha hlavní nádraží",
+     "domain": "heavy_rail",
+     "modes": [
+      "rail"
+     ]
+    },
+    {
+     "location_id": "jdf:stop:30105",
+     "name": "Praha,Hlavní nádraží",
+     "domain": "surface",
+     "modes": [
+      "metro",
+      "tram",
+      "bus"
+     ]
+    }
+   ]
+  },
+  {
+   "location_id": "jdf:stop:30105",
+   "name": "Praha,Hlavní nádraží",
+   "kind": "stop_place",
+   "domain": "surface",
+   "municipality": "Praha",
+   "district": "Hlavní nádraží",
+   "latitude": 50.08388569,
+   "longitude": 14.434444109999998,
+   "coordinate_precision": "exact",
+   "distance_m": null,
+   "modes": [
+    "metro",
+    "tram",
+    "bus"
+   ],
+   "group": [
+    {
+     "location_id": "czptt:stop:CZ:57076",
+     "name": "Praha hlavní nádraží",
+     "domain": "heavy_rail",
+     "modes": [
+      "rail"
+     ]
+    },
+    {
+     "location_id": "jdf:stop:30105",
+     "name": "Praha,Hlavní nádraží",
+     "domain": "surface",
+     "modes": [
+      "metro",
+      "tram",
+      "bus"
+     ]
+    }
+   ]
+  }
+ ],
+ "since": "2026-12-07T08:00:00+01:00",
+ "until": "2026-12-07T09:30:00+01:00",
+ "departures": [
+  {
+   "trip_id": "jdf:trip:103120:261128:det:1017:overlay:9b6353d4b218",
+   "service_date": "2026-12-07",
+   "location_id": "jdf:stop:30105",
+   "sequence": 0,
+   "line": {
+    "route_id": "jdf:route:103120:detour",
+    "short_name": "AE",
+    "long_name": "Hlavní nádraží  - Letiště / Terminál 1",
+    "mode": "bus",
+    "color": "#007DA8",
+    "text_color": "#FFFFFF"
+   },
+   "trip_short_name": "103120 1017",
+   "headsign": "Letiště / Airport ✈",
+   "scheduled": "2026-12-07T08:00:00+01:00",
+   "estimated": null,
+   "delay_min": null,
+   "punctuality": "unknown",
+   "status": "scheduled",
+   "source_class": null,
+   "stale": null,
+   "platform": "F",
+   "vehicle": null,
+   "step_free": "accessible",
+   "sources": [],
+   "alert_ids": []
+  },
+  {
+   "trip_id": "jdf:trip:332005:260701:103",
+   "service_date": "2026-12-07",
+   "location_id": "jdf:stop:30105",
+   "sequence": 0,
+   "line": {
+    "route_id": "jdf:route:332005",
+    "short_name": "5",
+    "long_name": "Český Krumlov,,aut.nádr.-Praha,,Letiště Václava Havla",
+    "mode": "bus",
+    "color": "#0076a3",
+    "text_color": "#ffffff"
+   },
+   "trip_short_name": "332005 103",
+   "headsign": "Praha,Letiště Václava Havla",
+   "scheduled": "2026-12-07T08:00:00+01:00",
+   "estimated": null,
+   "delay_min": null,
+   "punctuality": "unknown",
+   "status": "scheduled",
+   "source_class": null,
+   "stale": null,
+   "platform": null,
+   "vehicle": null,
+   "step_free": null,
+   "sources": [],
+   "alert_ids": []
+  },
+  {
+   "trip_id": "overlay:pid-gtfs:trip:f70e40e3edda30584510",
+   "service_date": "2026-12-07",
+   "location_id": "jdf:stop:30105",
+   "sequence": 18,
+   "line": {
+    "route_id": "jdf:route:199013:detour",
+    "short_name": "13",
+    "long_name": "Zvonařka - Olšanské hřbitovy",
+    "mode": "tram",
+    "color": "#7A0603",
+    "text_color": "#FFFFFF"
+   },
+   "trip_short_name": null,
+   "headsign": "Praha,Náměstí Bratří Synků",
+   "scheduled": "2026-12-07T08:00:00+01:00",
+   "estimated": null,
+   "delay_min": null,
+   "punctuality": "unknown",
+   "status": "scheduled",
+   "source_class": null,
+   "stale": null,
+   "platform": "B",
+   "vehicle": null,
+   "step_free": "accessible",
+   "sources": [],
+   "alert_ids": []
+  }
+ ],
+ "next": "eyJlIjoiMjAyNi0xMi0wN1QwNzowMDowMCswMDowMCIsInMiOiIyMDI2LTEyLTA3VDA3OjAwOjAwKzAwOjAwIiwidCI6Im92ZXJsYXk6cGlkLWd0ZnM6dHJpcDpmNzBlNDBlM2VkZGEzMDU4NDUxMCIsImQiOiIyMDI2LTEyLTA3IiwibCI6ImpkZjpzdG9wOjMwMTA1IiwicSI6MTh9",
+ "alerts": [],
+ "stop_alerts": []
+}

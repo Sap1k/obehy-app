@@ -60,5 +60,6 @@ fun MotisStopTimes.toDepartures(arrivals: Boolean = false): List<StopDeparture> 
             late = Punctuality.isLate(at.delayMinutes),
             cancelled = time.cancelled || time.tripCancelled,
             platform = call.track,
+            key = "${time.tripId}/${time.place.stopId.orEmpty()}/${at.scheduled}",
         )
     }

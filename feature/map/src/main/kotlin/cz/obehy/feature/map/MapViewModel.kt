@@ -724,15 +724,6 @@ internal class MapViewModel
         }
     }
 
-/** This trip ridden from its stop nearest [from] (a board's stop), when it calls within reach of it. */
-private fun TripDetail.boardingAt(from: LatLon?): TripDetail {
-    if (from == null) return this
-    val nearest =
-        stops.indices.minByOrNull { stops[it].call.position?.metresTo(from) ?: Double.MAX_VALUE } ?: return this
-    val metres = stops[nearest].call.position?.metresTo(from) ?: return this
-    return if (metres <= BOARD_REACH_M) copy(boarded = nearest..stops.lastIndex) else this
-}
-
 /** What to frame of a ride from a board: its first stop and the next few, and the vehicle if it's on its way. */
 private fun TripDetail.rideFrame(vehicle: LatLon?): List<LatLon> {
     val from = boarded?.first ?: return emptyList()
@@ -772,9 +763,6 @@ private const val FRAME_REACH_M = 6_000.0
 
 /** Less than this ahead isn't worth framing: the map would zoom right in. */
 private const val FRAME_LEAST_M = 500.0
-
-/** How far a board's stop may be from the trip's own call there (platforms, a stop place's middle). */
-private const val BOARD_REACH_M = 400.0
 
 /** What the map is about, as far as framing it goes: a change of it moves the camera. */
 private sealed interface Focus {

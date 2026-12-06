@@ -80,6 +80,18 @@ data class ObehyStop(
     val longitude: Double? = null,
     /** rail, metro, tram, trolleybus, bus, water, cable, funicular. */
     val modes: List<String> = emptyList(),
+    val municipality: String? = null,
+    /** Metres from the `near` point, when asked by one. */
+    val distanceM: Double? = null,
+    /** A railway station and the stop in front of it, this stop among them; null when it stands alone. */
+    val group: List<ObehyGroupMember>? = null,
+)
+
+@Serializable
+data class ObehyGroupMember(
+    val locationId: String,
+    val name: String,
+    val modes: List<String> = emptyList(),
 )
 
 @Serializable
@@ -94,12 +106,18 @@ data class ObehyDepartures(
     val alerts: List<Alert> = emptyList(),
     /** Of [alerts], the IDs of the stop's own. */
     val stopAlerts: List<String> = emptyList(),
+    /** How far ahead the API looked to fill the board. */
+    val until: String? = null,
 )
 
 @Serializable
 data class ObehyDeparture(
     val tripId: String,
     val serviceDate: String,
+    /** The stop place of this row, on a board of several. */
+    val locationId: String? = null,
+    /** The call's sequence in the trip: a trip calling twice has a row for each call. */
+    val sequence: Int? = null,
     val line: Line,
     val tripShortName: String? = null,
     val headsign: String? = null,

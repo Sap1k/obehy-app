@@ -33,6 +33,18 @@ data class TripDetail(
 ) {
     val cancelled: Boolean get() = ride.cancelled || info?.cancelled == true
 
+    /** This trip ridden from its stop nearest [from] (a board's stop), when it calls within [reach] metres of it. */
+    fun boardingAt(
+        from: LatLon?,
+        reach: Double = BOARD_REACH_M,
+    ): TripDetail {
+        if (from == null) return this
+        val nearest =
+            stops.indices.minByOrNull { stops[it].call.position?.metresTo(from) ?: Double.MAX_VALUE } ?: return this
+        val metres = stops[nearest].call.position?.metresTo(from) ?: return this
+        return if (metres <= reach) copy(boarded = nearest..stops.lastIndex) else this
+    }
+
     /** Minutes late now, from the first live stop's time; null when nothing live says so. */
     val delayMinutes: Long?
         get() =
@@ -145,6 +157,9 @@ data class RouteSurroundings(
     val approach: List<LatLon> = emptyList(),
     val approachColor: String? = null,
 )
+
+/** How far a board's stop may be from the trip's own call there (platforms, a stop place's middle). */
+private const val BOARD_REACH_M = 400.0
 
 /** A trip on a map: the stretch ridden in its colour, or all of it if that isn't known, the rest quietly around it. */
 data class TripMap(

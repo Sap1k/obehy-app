@@ -171,7 +171,7 @@ internal fun TripMapDestination(
 }
 
 /** The header map and the full-screen map are one thing, morphing between the two screens. */
-private fun mapKey(state: TripState): String = "map:trip:" + state.motisTripId
+private fun mapKey(state: TripState): String = "map:trip:" + state.key
 
 /** One trip whole, grown out of its ride: where it runs, then its stops, the train, and the timetable's notes. */
 @Composable
@@ -197,7 +197,7 @@ internal fun TripScreen(
         header = trip?.let { { TripHeader(it) } },
         refreshing = state.refreshing,
         onRefresh = if (trip != null) onRefresh else null,
-        contentMorphKey = rideMorphKey(state.motisTripId),
+        contentMorphKey = rideMorphKey(state.key),
         actions = {
             if (view.value.vehicles.isNotEmpty()) FollowButton(state.following, onFollow)
             trip?.ride?.links?.let { TripLinksMenu(it) }

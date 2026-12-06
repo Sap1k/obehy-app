@@ -26,6 +26,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -164,7 +165,8 @@ class LiveMapRepository
 
         /**
          * [stop]'s next departures or arrivals ([side]) from [source]: [rows] of them, from
-         * [cursor] on (a board's `next`) or from now.
+         * [cursor] on (a board's `next`), else from [from], else from now. With [group], an Oběhy
+         * station and the stop in front of it are one board.
          */
         suspend fun board(
             stop: LiveStop,
@@ -172,16 +174,37 @@ class LiveMapRepository
             side: BoardSide = BoardSide.Departures,
             cursor: String? = null,
             rows: Int = BOARD_ROWS,
+            from: Instant? = null,
+            group: Boolean = false,
         ): StopBoard =
             withContext(computation) {
                 val arrivals = side == BoardSide.Arrivals
                 when (source) {
                     LiveMapSource.Obehy -> {
-                        obehy.departures(stop.id, rows, arrivals, cursor).toBoard(appLanguage(), side)
+                        obehy
+                            .departures(
+                                stop.id,
+                                rows,
+                                arrivals,
+                                cursor,
+                                from = from?.takeIf { cursor == null }?.let(::offsetTime),
+                                group = group,
+                            ).toBoard(appLanguage(), side)
                     }
 
                     else -> {
-                        val times = motis.stopTimes(stop.id, rows, appLanguage(), arrivals, cursor)
+                        val times =
+                            motis.stopTimes(
+                                stop.id,
+                                rows,
+                                appLanguage(),
+                                arrivals,
+                                cursor,
+                                from?.takeIf {
+                                    cursor ==
+                                        null
+                                },
+                            )
                         StopBoard(stop, times.toDepartures(arrivals), Instant.now(), side, times.nextPageCursor)
                     }
                 }
@@ -191,6 +214,9 @@ class LiveMapRepository
             const val BOARD_ROWS = 15
         }
     }
+
+/** [time] as the API takes it: ISO 8601 with an offset, to the second. */
+private fun offsetTime(time: Instant): String = time.truncatedTo(ChronoUnit.SECONDS).toString()
 
 private val VehicleCell.bounds: MapBounds
     get() = MapBounds(x / 4.0, y / 4.0, (x + size) / 4.0, (y + size) / 4.0)
@@ -206,7 +232,7 @@ private fun corner(
     lon: Double,
 ) = String.format(Locale.ROOT, "%.5f,%.5f", lat, lon)
 
-private inline fun <T> runCatchingNotCancelled(block: () -> T): Result<T> =
+internal inline fun <T> runCatchingNotCancelled(block: () -> T): Result<T> =
     try {
         Result.success(block())
     } catch (e: CancellationException) {

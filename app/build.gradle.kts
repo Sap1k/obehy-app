@@ -46,6 +46,7 @@ dependencies {
     implementation(projects.feature.planner)
     implementation(projects.feature.trip)
     implementation(projects.feature.map)
+    implementation(projects.feature.departures)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

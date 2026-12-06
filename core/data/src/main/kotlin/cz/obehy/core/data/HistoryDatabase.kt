@@ -1,5 +1,6 @@
 package cz.obehy.core.data
 
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -22,9 +23,16 @@ import javax.inject.Singleton
 /** The file name, also listed in the app's backup rules: history never leaves the phone. */
 internal const val HISTORY_DATABASE = "search-history.db"
 
-@Database(entities = [JourneySearchEntity::class], version = 1)
+@Database(
+    entities = [JourneySearchEntity::class, SavedStopEntity::class],
+    version = 2,
+    // 2: the stops kept for the departures tab.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 internal abstract class HistoryDatabase : RoomDatabase() {
     abstract fun searches(): JourneySearchDao
+
+    abstract fun stops(): SavedStopDao
 }
 
 @Entity(tableName = "journey_search", indices = [Index("provider", "at")])

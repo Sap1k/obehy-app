@@ -69,12 +69,42 @@ class ObehyApi(
     /** The stops in [bbox] (at most [STOPS_BBOX_MAX_DEG2] square degrees). */
     suspend fun stops(bbox: String): ObehyStops = client.get("${baseUrl}stops") { parameter("bbox", bbox) }.body()
 
-    /** A stop place's next [limit] departures, or with [arrivals] its arrivals; from [cursor] on (a board's `next`). */
+    /** Stop places whose name matches [query], whatever its case and diacritics. */
+    suspend fun searchStops(
+        query: String,
+        limit: Int = STOP_SEARCH_LIMIT,
+    ): ObehyStops =
+        client
+            .get("${baseUrl}stops") {
+                parameter("q", query)
+                parameter("limit", limit)
+            }.body()
+
+    /** The stop places within [radius] metres of [near] (`lat,lon`), nearest first. */
+    suspend fun stopsNear(
+        near: String,
+        radius: Int,
+        limit: Int,
+    ): ObehyStops =
+        client
+            .get("${baseUrl}stops") {
+                parameter("near", near)
+                parameter("radius", radius)
+                parameter("limit", limit)
+            }.body()
+
+    /**
+     * A stop place's next [limit] departures, or with [arrivals] its arrivals; from [cursor] on (a
+     * board's `next`), or from [from] (ISO 8601 with an offset) rather than now. With [group], a
+     * station and the stop in front of it are one board.
+     */
     suspend fun departures(
         locationId: String,
         limit: Int,
         arrivals: Boolean = false,
         cursor: String? = null,
+        from: String? = null,
+        group: Boolean = false,
     ): ObehyDepartures =
         client
             .get(
@@ -82,6 +112,8 @@ class ObehyApi(
             ) {
                 parameter("limit", limit)
                 cursor?.let { parameter("cursor", it) }
+                from?.let { parameter("from", it) }
+                if (group) parameter("group", true)
             }.body()
 
     /**
@@ -118,6 +150,12 @@ class ObehyApi(
 
         /** The API's `vehicles.search_limit`. */
         const val SEARCH_LIMIT = 20
+
+        /** How many stops a search asks for. */
+        const val STOP_SEARCH_LIMIT = 30
+
+        /** The API's `departures.limit_max`: the longest board it answers. */
+        const val DEPARTURES_LIMIT_MAX = 200
 
         /** The API's `stops.bbox_max_deg2`. */
         const val STOPS_BBOX_MAX_DEG2 = 0.5

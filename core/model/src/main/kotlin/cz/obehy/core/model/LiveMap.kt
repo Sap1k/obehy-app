@@ -137,6 +137,8 @@ data class StopDeparture(
     val number: String? = null,
     /** Boarding in a wheelchair is possible: by the timetable, or the vehicle that runs it. */
     val stepFree: Boolean = false,
+    /** What tells this row from every other on its board, also after a refresh; empty when its source gives none. */
+    val key: String = "",
 )
 
 /** Which way a board looks: what leaves a stop, or what gets there. */
@@ -153,6 +155,8 @@ data class StopBoard(
     val side: BoardSide = BoardSide.Departures,
     val next: String? = null,
     val notices: List<TripAlert> = emptyList(),
+    /** How far ahead the source looked for these rows, when it says: a board with no [next] goes on from here. */
+    val until: Instant? = null,
 )
 
 /** What a vehicle's own record adds to its sheet: its type, and who reports where it is. */

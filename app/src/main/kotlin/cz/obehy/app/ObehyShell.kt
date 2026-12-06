@@ -33,16 +33,17 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cz.obehy.core.model.AppMode
 import cz.obehy.core.model.LiveMapSource
 import cz.obehy.core.ui.BACK_MS
 import cz.obehy.core.ui.BackEasing
-import cz.obehy.core.ui.ComingSoon
 import cz.obehy.core.ui.HoldDuringMorph
 import cz.obehy.core.ui.SharedMotion
+import cz.obehy.feature.departures.BoardRoute
+import cz.obehy.feature.departures.DeparturesRoute
+import cz.obehy.feature.departures.departuresScreen
 import cz.obehy.feature.map.MapRoute
 import cz.obehy.feature.map.mapScreen
 import cz.obehy.feature.onboarding.SettingsRoute
@@ -54,11 +55,7 @@ import cz.obehy.feature.trip.TripMapRoute
 import cz.obehy.feature.trip.TripRoute
 import cz.obehy.feature.trip.navigateToTrip
 import cz.obehy.feature.trip.tripScreen
-import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
-
-@Serializable
-data object DeparturesRoute
 
 private data class TopLevel(
     val route: Any,
@@ -137,6 +134,15 @@ fun ObehyShell(
             selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onPrimaryContainer,
             selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
         )
+    // A board belongs to the departures tab, and a trip to the tab it was opened from (a journey's
+    // ride, or a board's row), so that tab stays lit under them.
+    val under =
+        when {
+            current?.hasRoute(BoardRoute::class) == true -> DeparturesRoute::class
+            current?.hasRoute(TripRoute::class) != true -> null
+            nav.previousBackStackEntry?.destination?.hasRoute(BoardRoute::class) == true -> DeparturesRoute::class
+            else -> PlannerRoute::class
+        }
     // The bar slides away for the map, and back along with its shrinking into the journey.
     LaunchedEffect(onMap) { if (onMap) bar.hide() else bar.show() }
     NavigationSuiteScaffold(
@@ -144,10 +150,8 @@ fun ObehyShell(
         state = bar,
         navigationItems = {
             destinations(mode, liveMap).forEach { top ->
-                // A trip is opened from a journey, so the journeys tab stays lit under it.
                 val selected =
-                    current?.hierarchy?.any { it.hasRoute(top.routeClass) } == true ||
-                        (top.routeClass == PlannerRoute::class && current?.hasRoute(TripRoute::class) == true)
+                    current?.hierarchy?.any { it.hasRoute(top.routeClass) } == true || top.routeClass == under
                 NavigationSuiteItem(
                     colors = tabColors,
                     selected = selected,
@@ -200,7 +204,7 @@ fun ObehyShell(
                 }
                 tripScreen(nav)
                 settingsScreen()
-                composable<DeparturesRoute> { ComingSoon(stringResource(R.string.nav_departures)) }
+                departuresScreen(nav) { trip, title, from -> nav.navigateToTrip(TripRoute.of(trip, title, from)) }
                 mapScreen()
             }
             // Tabs are peers, with nothing to morph into: leaving one back to the start is the

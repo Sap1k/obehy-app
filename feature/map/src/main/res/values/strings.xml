@@ -35,13 +35,6 @@
     <string name="map_board_empty">No departures</string>
     <string name="map_board_empty_arrivals">No arrivals</string>
     <string name="map_board_failed_arrivals">Couldn’t load the arrivals.</string>
-    <string name="map_board_departures">Departures</string>
-    <string name="map_board_arrivals">Arrivals</string>
-    <string name="map_board_more">Later departures</string>
-    <string name="map_board_more_arrivals">Later arrivals</string>
-    <string name="map_departure_in">in %d min</string>
-    <string name="map_departure_now">now</string>
-    <string name="map_cancelled">Cancelled</string>
     <string name="map_metres">%d m</string>
     <string name="map_kilometres">%.1f km</string>
     <string name="map_stops_earlier">Earlier stops (%d)</string>
