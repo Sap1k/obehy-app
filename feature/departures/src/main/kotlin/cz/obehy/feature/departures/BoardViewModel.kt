@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
@@ -199,28 +200,43 @@ internal class BoardViewModel
             local.update { it.copy(loadingMore = true, moreFailed = false) }
             loading =
                 viewModelScope.launch {
-                    val now = local.value
-                    val more =
-                        runCatchingNotCancelled {
-                            departures.board(
-                                stop,
-                                now.side,
-                                now.from,
-                                cursor,
-                            )
-                        }.getOrNull()
-                    local.update { state ->
-                        val shown = state.board ?: return@update state.copy(loadingMore = false)
-                        val joined =
-                            more?.let {
-                                shown.copy(
-                                    departures = shown.departures + it.departures,
-                                    next = it.next,
-                                    until = it.until,
+                    var from: String = cursor
+                    while (true) {
+                        val now = local.value
+                        val more =
+                            runCatchingNotCancelled {
+                                departures.board(
+                                    stop,
+                                    now.side,
+                                    now.from,
+                                    from,
                                 )
+                            }.getOrNull()
+                        val joined =
+                            local.updateAndGet { state ->
+                                val shown = state.board ?: return@updateAndGet state
+                                val board =
+                                    more?.let {
+                                        shown.copy(
+                                            departures = shown.departures + it.departures,
+                                            next = it.next,
+                                            until = it.until,
+                                        )
+                                    }
+                                state.copy(board = board?.tidy() ?: shown, moreFailed = more == null)
                             }
-                        state.copy(board = joined?.tidy() ?: shown, loadingMore = false, moreFailed = more == null)
+                        // A page may hold nothing the filters let through: the next is asked for, so
+                        // asking for later rows always brings some while the board may still grow.
+                        val board = joined.board
+                        val next = board?.next
+                        val quiet = more != null && joined.filtered && joined.rows.size == now.rows.size
+                        val grows =
+                            board != null &&
+                                board.departures.size + DeparturesRepository.PAGE_ROWS <= DeparturesRepository.MAX_ROWS
+                        if (!quiet || next == null || !grows) break
+                        from = next
                     }
+                    local.update { it.copy(loadingMore = false) }
                 }
         }
 

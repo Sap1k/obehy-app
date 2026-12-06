@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -192,20 +193,34 @@ private fun SavedJourneyRow(
                         maxLines = 1,
                     )
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
+                // Live times beside the timetable's can fill the line: how long it takes then goes
+                // under them whole, rather than breaking in two beside them.
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TimeLabel(itinerary.start)
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(ObehyTheme.sizes.iconSmall),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        Modifier.padding(end = ObehyTheme.spacing.s),
+                        horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TimeLabel(itinerary.start)
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(ObehyTheme.sizes.iconSmall),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TimeLabel(itinerary.end)
+                    }
+                    Text(
+                        itinerary.duration.spoken(),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        maxLines = 1,
+                        softWrap = false,
                     )
-                    TimeLabel(itinerary.end)
-                    Spacer(Modifier.weight(1f))
-                    Text(itinerary.duration.spoken(), style = MaterialTheme.typography.labelLargeEmphasized)
                 }
                 JourneyBar(itinerary.legs, measurer = measurer)
             }

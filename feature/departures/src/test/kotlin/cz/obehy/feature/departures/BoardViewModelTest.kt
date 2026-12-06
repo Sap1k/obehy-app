@@ -47,7 +47,9 @@ class BoardViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val first = listOf(row("9", "tram", "A", 1), row("22", "tram", "B", 2), row("B", "metro", "1", 3))
     private val second = listOf(row("B", "metro", "1", 3), row("176", "bus", "C", 5))
+    private val third = listOf(row("7", "tram", "A", 9))
     private var works = true
+    private var chained = false
     private val backend =
         Backend(dispatcher) { request ->
             val parameters = request.url.parameters
@@ -58,7 +60,9 @@ class BoardViewModelTest {
                     "/arrivals",
                 ) -> board(listOf(row("9", "tram", "A", 1)), side = "arrivals")
 
-                parameters["cursor"] == "more" -> board(second)
+                parameters["cursor"] == "more" -> board(second, next = "further".takeIf { chained })
+
+                parameters["cursor"] == "further" -> board(third)
 
                 parameters["from"] != null -> board(emptyList())
 
@@ -171,6 +175,24 @@ class BoardViewModelTest {
                     .departures
                     .isEmpty(),
             )
+        }
+
+    @Test
+    fun `with a kind picked, later rows go on past a page that has none of it`() =
+        runTest(dispatcher) {
+            backend.settings.setMode(AppMode.Obehy)
+            chained = true
+            val model = model()
+            model.toggle(MapMode.Tram)
+
+            model.later()
+
+            advanceUntilIdle()
+            val state = model.state.value
+            // The second page is a metro and a bus: the third, with a tram, is fetched in the same go.
+            assertEquals(listOf("9", "22", "7"), state.rows.map { it.line })
+            assertFalse(state.loadingMore)
+            assertFalse(state.moreFailed)
         }
 
     @Test

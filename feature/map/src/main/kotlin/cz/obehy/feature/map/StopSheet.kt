@@ -3,6 +3,8 @@ package cz.obehy.feature.map
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -20,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cz.obehy.core.model.BoardSide
 import cz.obehy.core.model.StopBoard
+import cz.obehy.core.model.StopDeparture
 import cz.obehy.core.model.TripRef
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.components.BoardSwitch
@@ -117,18 +120,29 @@ private fun Rows(
     modifier: Modifier = Modifier,
 ) {
     val rows = board.departures
-    val peeking = rows[minOf(PEEK_ROWS, rows.size) - 1]
+    val shown = minOf(PEEK_ROWS, rows.size)
     // One width for every line, so where they go lines up.
     val lineWidth = rememberLineBadgeWidth(rows.map { it.line.orEmpty() })
-    SegmentedRows(rows, modifier) { row ->
+    val tile: @Composable (StopDeparture, Boolean) -> Unit = { row, peeking ->
         DepartureRow(
             row,
             board.at,
             lineWidth,
             Modifier
                 .clickable { onOpen(row.trip) }
-                .then(if (row === peeking) sheetPeek.mark(side to minOf(PEEK_ROWS, rows.size)) else Modifier),
+                .then(if (peeking) sheetPeek.mark(side to shown) else Modifier),
         )
+    }
+    val bar = sheetPeek.bar
+    if (bar == 0.dp) {
+        SegmentedRows(rows, modifier) { tile(it, it === rows[shown - 1]) }
+    } else {
+        // Where the sheet runs under the navigation bar (beside a rail), the peek ends that much
+        // lower: the rows after the peek start below it, not as a sliver behind the bar.
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(bar)) {
+            SegmentedRows(rows.take(shown)) { tile(it, it === rows[shown - 1]) }
+            if (rows.size > shown) SegmentedRows(rows.drop(shown)) { tile(it, false) } else Spacer(Modifier)
+        }
     }
 }
 

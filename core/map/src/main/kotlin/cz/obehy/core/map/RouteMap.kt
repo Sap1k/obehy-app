@@ -655,9 +655,13 @@ internal fun journeyStyle(
             }
             // A change within one station is two stops of one name: written once.
             val named = mutableSetOf<String>()
+            // A name is written clear of the route: one running east from its stop would lie under it.
+            val drawn = (legs.map { it.shape() } + listOfNotNull(around?.path)).filter { it.size >= 2 }
             stops.forEachIndexed { rank, (call, ride) ->
                 val at = call.position ?: return@forEachIndexed
-                add(feature("stop", listOf(at), colourOf(ride), call.name.takeIf(named::add), rank))
+                val name = call.name.takeIf(named::add)
+                val side = if (name != null) nameSide(at, drawn) else NameSide.East
+                add(feature("stop", listOf(at), colourOf(ride), name, rank, side = side.key))
             }
         }
     val sources =
@@ -696,6 +700,10 @@ internal fun journeyStyle(
                         add(layer.asMinorStops())
                         add(baseLayers.first { it["id"] == JsonPrimitive("trip-stop-names") }.asMinorNames())
                         add(layer)
+                    }
+
+                    JsonPrimitive("trip-stop-names") -> {
+                        NameSide.entries.forEach { add(layer.asNamesOn(it)) }
                     }
 
                     else -> {
@@ -819,6 +827,25 @@ private fun JsonObject.asMinorNames(): JsonObject {
     )
 }
 
+/** The `trip-stop-names` layer for the stops whose names go on this [side] of them. */
+private fun JsonObject.asNamesOn(side: NameSide): JsonObject {
+    val anchors = JsonArray(side.anchors.map(::JsonPrimitive))
+    val layout = JsonObject(getValue("layout").jsonObject + ("text-variable-anchor" to anchors))
+    val filter =
+        buildJsonArray {
+            add(JsonPrimitive("all"))
+            add(getValue("filter"))
+            addJsonArray {
+                add(JsonPrimitive("=="))
+                add(propertyOf("side"))
+                add(JsonPrimitive(side.key))
+            }
+        }
+    // East keeps the layer's own name: it is the web's layer as it came.
+    val id = if (side == NameSide.East) getValue("id") else JsonPrimitive("journey-stop-names-${side.key}")
+    return JsonObject(this + mapOf("id" to id, "filter" to filter, "layout" to layout))
+}
+
 /** The base styles, read once. */
 private val baseStyles = ConcurrentHashMap<String, JsonObject>()
 
@@ -837,11 +864,13 @@ private fun feature(
     casing: String? = null,
     passed: Boolean = false,
     reveal: Int = 0,
+    side: String? = null,
 ): JsonObject =
     buildJsonObject {
         put("type", "Feature")
         putJsonObject("properties") {
             put("kind", kind)
+            side?.let { put("side", it) }
             put("colour", colour)
             put("passed", passed)
             put("rank", rank)
