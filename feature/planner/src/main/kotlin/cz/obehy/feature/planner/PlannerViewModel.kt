@@ -13,6 +13,7 @@ import cz.obehy.core.data.SessionStore
 import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.data.TripRepository
 import cz.obehy.core.data.tripRequest
+import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.InstantSerializer
 import cz.obehy.core.model.Itinerary
 import cz.obehy.core.model.JourneyPage
@@ -22,6 +23,7 @@ import cz.obehy.core.model.Leg
 import cz.obehy.core.model.NearbyStop
 import cz.obehy.core.model.Place
 import cz.obehy.core.model.PlaceKind
+import cz.obehy.core.model.RideSwap
 import cz.obehy.core.model.SearchOptions
 import cz.obehy.core.model.Suggestion
 import cz.obehy.core.model.TripDetail
@@ -135,7 +137,12 @@ data class OpenJourney(
     val refreshing: Boolean = false,
     /** The last refresh didn't work; the times are as of [fetchedAt]. */
     val failed: Boolean = false,
-)
+    /** The journey this was opened as, when a ride of it has since been swapped for another. */
+    val original: Itinerary? = null,
+) {
+    /** What stays the same about it while its rides are swapped: what it morphs from and back to. */
+    val morphKey: String get() = (original ?: itinerary).key
+}
 
 /**
  * Other ways on, for when the open journey isn't working out: from where it would leave you
@@ -168,6 +175,10 @@ data class PlannerState(
     val suggestions: List<Suggestion> = emptyList(),
     /** Other ways on, offered over the [open] journey that isn't working out. */
     val alternatives: Alternatives? = null,
+    /** What each ride of the [open] journey could be swapped for, by where the ride is among its legs. */
+    val neighbours: Map<Int, RideNeighbours> = emptyMap(),
+    /** How swapping a ride is offered: the variant of [Experiment.AlternativesSwipe]. */
+    val swapStyle: String = Experiment.AlternativesSwipe.variants.first(),
     /** The app was killed and is reading back where the user was: nothing to show or act on yet. */
     val restoring: Boolean = false,
 ) {
@@ -258,6 +269,18 @@ sealed interface PlannerAction {
     /** Keep the journey as it is after all. */
     data object CloseAlternatives : PlannerAction
 
+    /** Take [swap], a neighbour of the ride at [index] of the open journey's legs, in its place. */
+    data class SwapRide(
+        val index: Int,
+        val swap: RideSwap,
+    ) : PlannerAction
+
+    /** Look again for the rides to swap to, where that failed. */
+    data object RetrySwaps : PlannerAction
+
+    /** Back to the journey as it was opened, before any ride was swapped. */
+    data object RestoreOriginal : PlannerAction
+
     /** A new, empty search; the remembered options stay. */
     data object Reset : PlannerAction
 }
@@ -292,6 +315,8 @@ class PlannerViewModel
         /** The clock; tests set their own. */
         internal var now: () -> Instant = Instant::now
 
+        private val swapper = RideSwapper(viewModelScope, local, journeys, { settings.searchOptions.first() }) { now() }
+
         /** Bumped when the app comes back: the time, and perhaps the place, have moved on. */
         private val moment = MutableStateFlow(0)
 
@@ -303,8 +328,13 @@ class PlannerViewModel
             }.onStart { emit(emptyList()) }
 
         val state: StateFlow<PlannerState> =
-            combine(local, settings.searchOptions, suggestions) { state, options, suggested ->
-                state.copy(options = options, suggestions = suggested)
+            combine(
+                local,
+                settings.searchOptions,
+                suggestions,
+                settings.settings.map { it.variant(Experiment.AlternativesSwipe) }.distinctUntilChanged(),
+            ) { state, options, suggested, swapStyle ->
+                state.copy(options = options, suggestions = suggested, swapStyle = swapStyle)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlannerState(restoring = returning))
 
         init {
@@ -450,6 +480,19 @@ class PlannerViewModel
                         )
                     }
                     fetchTripsAhead(action.itinerary)
+                    swapper.opened(action.itinerary)
+                }
+
+                is PlannerAction.SwapRide -> {
+                    swapper.swap(action.index, action.swap)?.let(::fetchTripsAhead)
+                }
+
+                PlannerAction.RetrySwaps -> {
+                    swapper.retry()
+                }
+
+                PlannerAction.RestoreOriginal -> {
+                    swapper.restore()?.let(::fetchTripsAhead)
                 }
 
                 PlannerAction.Refresh -> {
@@ -503,7 +546,10 @@ class PlannerViewModel
             }
             startFromHere()
             if (snapshot == null) return
-            snapshot.open?.let { fetchTripsAhead(it.itinerary) }
+            snapshot.open?.let {
+                fetchTripsAhead(it.itinerary)
+                swapper.opened(it.itinerary)
+            }
             if (snapshot.searchAgain) search()
             snapshot.picking?.let { target ->
                 act(PlannerAction.Pick(target))
@@ -684,9 +730,22 @@ class PlannerViewModel
                 val open =
                     state.open?.let { open ->
                         when {
-                            found[open.itinerary.key] != null -> OpenJourney(found.getValue(open.itinerary.key), at)
-                            open.refreshing -> open.copy(refreshing = false, failed = true)
-                            else -> open
+                            found[open.itinerary.key] != null -> {
+                                open.copy(
+                                    itinerary = found.getValue(open.itinerary.key),
+                                    fetchedAt = at,
+                                    refreshing = false,
+                                    failed = false,
+                                )
+                            }
+
+                            open.refreshing -> {
+                                open.copy(refreshing = false, failed = true)
+                            }
+
+                            else -> {
+                                open
+                            }
                         }
                     }
                 state.copy(results = results, open = open)
@@ -788,6 +847,7 @@ class PlannerViewModel
                 )
             }
             fetchTripsAhead(itinerary)
+            swapper.opened(itinerary)
         }
 
         /** [remembered] puts it in the search history, which a search from halfway along shouldn't be. */

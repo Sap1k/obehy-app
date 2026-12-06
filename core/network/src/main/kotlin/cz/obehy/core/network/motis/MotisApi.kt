@@ -116,15 +116,19 @@ class MotisApi(
      * experimental, and it sometimes answers with rides stripped of their trip and stops: callers
      * check what comes back before trusting it. [routing] has to be what the journey was found
      * with: MOTIS doesn't remember it, and rebuilds routed walks as estimates or without a path.
+     * With [legAlternatives], each ride comes with up to that many rides that could take its place
+     * ([MotisLeg.alternatives]), as the MOTIS web app offers them.
      */
     suspend fun refreshItinerary(
         id: String,
         routing: MotisRouting = MotisRouting(),
         language: String? = null,
+        legAlternatives: Int = 0,
     ): MotisItinerary =
         client
             .get("${baseUrl()}api/v6/refresh-itinerary") {
                 parameter("itineraryId", id)
+                if (legAlternatives > 0) parameter("numLegAlternatives", legAlternatives)
                 language?.let { parameter("language", it) }
                 routing(routing)
             }.body()

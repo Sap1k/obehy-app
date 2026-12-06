@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="swap_earlier">Dřívější spoj</string>
+    <string name="swap_later">Pozdější spoj</string>
+    <string name="swap_none_earlier">Dřív nic nejede</string>
+    <string name="swap_none_later">Později nic nejede</string>
+    <string name="swap_failed">Nepodařilo se načíst</string>
+    <string name="swap_option">%1$s v %2$s</string>
+    <string name="swap_restore">Zpět na původní</string>
+</resources>

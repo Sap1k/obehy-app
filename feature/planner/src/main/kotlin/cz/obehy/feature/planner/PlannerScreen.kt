@@ -373,7 +373,7 @@ private fun ResultsList(
                                     index,
                                     results.itineraries.size,
                                     // Only beside the list is the open journey still in view to point at.
-                                    selected = wide && itinerary.key == state.open?.itinerary?.key,
+                                    selected = wide && itinerary.key == state.open?.morphKey,
                                     measurer = measurer,
                                     onClick = { onOpen(itinerary) },
                                 )

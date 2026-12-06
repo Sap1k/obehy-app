@@ -127,6 +127,7 @@ internal fun ItineraryTimeline(
     toName: String?,
     onOpenTrip: (Leg.Transit) -> Unit,
     modifier: Modifier = Modifier,
+    swaps: RideSwaps? = null,
 ) {
     val walk = walkStroke()
     val legs = itinerary.legs
@@ -214,6 +215,17 @@ internal fun ItineraryTimeline(
                         stops,
                         onOpenTrip,
                         onToggle = { unfolded = if (open) unfolded - index else unfolded + index },
+                        swap = { card ->
+                            SwappableRide(
+                                leg,
+                                itinerary.key,
+                                swaps?.neighbours?.get(index),
+                                swaps?.style.orEmpty(),
+                                onSwap = { swaps?.onSwap?.invoke(index, it) },
+                                onRetry = { swaps?.onRetry?.invoke() },
+                                content = card,
+                            )
+                        },
                     )
                     val continues = (next as? Leg.Transit)?.takeIf { it.staySeated }
                     StopRow(
@@ -616,6 +628,7 @@ private fun RideRow(
     onOpenTrip: (Leg.Transit) -> Unit,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    swap: @Composable (card: @Composable (Modifier) -> Unit) -> Unit = { it(Modifier) },
 ) {
     val motion = MaterialTheme.motionScheme
     RouteRow(RouteMark.None, modifier, above = stroke, below = stroke, progress = progress, leading = {
@@ -623,15 +636,19 @@ private fun RideRow(
         DurationColumn(duration, duration, width)
     }) {
         // The whole ride opens the trip, growing into it; the stops have their own row to fold out on.
-        SharedBounds(
-            ride.tripId?.let(::rideMorphKey) ?: "ride",
+        Box(
             Modifier.weight(1f).padding(
                 start = ObehyTheme.spacing.m,
                 top = ObehyTheme.spacing.xs,
                 bottom = ObehyTheme.spacing.xs,
             ),
-            inPlace = true,
-        ) { RideCard(ride, open, onOpenTrip, onToggle) }
+        ) {
+            swap { actions ->
+                SharedBounds(ride.tripId?.let(::rideMorphKey) ?: "ride", inPlace = true) {
+                    RideCard(ride, open, onOpenTrip, onToggle, actions)
+                }
+            }
+        }
     }
     val unfolding = remember { MutableTransitionState(open) }
     unfolding.targetState = open

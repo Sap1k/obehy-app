@@ -710,7 +710,12 @@ class PlannerViewModelTest {
             val open = vm.state.value.open!!
             assertEquals(2L, open.itinerary.start.delayMinutes)
             assertEquals(clock, open.fetchedAt)
-            assertEquals(picked.refreshId, requests.last().url.parameters["itineraryId"])
+            // Asked for its times alone: opening it also asked what its ride could be swapped for.
+            val refresh =
+                requests.last {
+                    it.url.encodedPath.endsWith("refresh-itinerary") && it.url.parameters["numLegAlternatives"] == null
+                }
+            assertEquals(picked.refreshId, refresh.url.parameters["itineraryId"])
             val card = (vm.state.value.results as Results.Loaded).itineraries.first()
             assertEquals(2L, card.start.delayMinutes)
         }
@@ -845,7 +850,8 @@ class PlannerViewModelTest {
                 loaded.fetchedAt,
                 after.open?.fetchedAt,
             )
-            assertTrue(requests.none { it.url.encodedPath.endsWith("plan") })
+            // The search isn't run again; only the rides' neighbours are looked for, which carry a time.
+            assertTrue(requests.none { it.url.encodedPath.endsWith("plan") && it.url.parameters["time"] == null })
         }
 
     @Test

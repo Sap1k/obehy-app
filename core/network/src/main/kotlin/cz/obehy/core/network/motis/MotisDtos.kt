@@ -104,6 +104,12 @@ data class MotisLeg(
     val interlineWithPreviousLeg: Boolean = false,
     val intermediateStops: List<MotisPlace> = emptyList(),
     val legGeometry: MotisGeometry? = null,
+    /**
+     * Asked for with `numLegAlternatives`: what could be ridden in place of this leg with the rest of
+     * the journey as it is, each as the walk to it, the ride (every leg of it, when the vehicle goes on
+     * under another line) and the walk from it.
+     */
+    val alternatives: List<List<MotisLeg>> = emptyList(),
 )
 
 @Serializable

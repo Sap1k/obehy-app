@@ -85,11 +85,25 @@ fun MotisPlan.toJourneyPage(): JourneyPage =
 
 internal fun MotisItinerary.toItinerary(): Itinerary =
     Itinerary(
-        // Zero-length walks are MOTIS's way of saying "change at the same platform".
-        legs = legs.filterNot { it.mode == "WALK" && it.duration == 0L }.map { it.toLeg() }.withWalkDelays(),
+        legs = legs.shown().map { it.toLeg() }.withWalkDelays(),
         transfers = transfers,
         refreshId = id,
     )
+
+/** Zero-length walks are MOTIS's way of saying "change at the same platform". */
+private fun List<MotisLeg>.shown(): List<MotisLeg> = filterNot { it.mode == "WALK" && it.duration == 0L }
+
+/**
+ * What MOTIS offers in place of each ride of this journey (asked for with `numLegAlternatives`), by
+ * where the ride is among [toDomain]'s legs: each alternative the legs to put in its place, walks
+ * to and from it included.
+ */
+fun MotisItinerary.legAlternatives(): Map<Int, List<List<Leg>>> =
+    legs
+        .shown()
+        .withIndex()
+        .filter { it.value.alternatives.isNotEmpty() }
+        .associate { (index, leg) -> index to leg.alternatives.map { legs -> legs.shown().map { it.toLeg() } } }
 
 /**
  * MOTIS fits walks around the rides' expected times, but gives them as plain timetable times. A

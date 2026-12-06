@@ -3,14 +3,18 @@ package cz.obehy.core.data
 import cz.obehy.core.model.Itinerary
 import cz.obehy.core.model.JourneyPage
 import cz.obehy.core.model.JourneyQuery
+import cz.obehy.core.model.Leg
 import cz.obehy.core.model.Place
 import cz.obehy.core.model.PlaceKind
 import cz.obehy.core.model.SearchOptions
+import cz.obehy.core.model.refreshedFrom
 import cz.obehy.core.network.motis.MotisApi
+import cz.obehy.core.network.motis.legAlternatives
 import cz.obehy.core.network.motis.motisPlanRequest
 import cz.obehy.core.network.motis.toDomain
 import cz.obehy.core.network.motis.toJourneyPage
 import cz.obehy.core.network.motis.toRouting
+import cz.obehy.core.network.motis.toTrip
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineDispatcher
@@ -90,15 +94,14 @@ class JourneyRepository
                             async {
                                 journey to
                                     runCatching {
-                                        val id = requireNotNull(journey.refreshId) { "no id to refresh with" }
-                                        limit
-                                            .withPermit {
-                                                motis.refreshItinerary(
-                                                    id,
-                                                    options.toRouting(),
-                                                    language,
-                                                )
-                                            }.toDomain()
+                                        val id = journey.refreshId
+                                        limit.withPermit {
+                                            if (id != null) {
+                                                motis.refreshItinerary(id, options.toRouting(), language).toDomain()
+                                            } else {
+                                                rideByRide(journey, language)
+                                            }
+                                        }
                                     }
                             }
                         }.awaitAll()
@@ -117,11 +120,63 @@ class JourneyRepository
             return fresh.toMap()
         }
 
+        /**
+         * A journey MOTIS gave no id for (one with a ride swapped, put together from two of its
+         * answers) with fresh times all the same: each ride from its trip, looked up again. The walks
+         * stay as they were. It fails when a trip no longer calls where it is ridden.
+         */
+        private suspend fun rideByRide(
+            journey: Itinerary,
+            language: String?,
+        ): Itinerary =
+            journey.copy(
+                legs =
+                    journey.legs.map { leg ->
+                        if (leg is Leg.Transit) {
+                            val tripId = requireNotNull(leg.tripId) { "no trip to refresh with" }
+                            motis.trip(tripId, language).toTrip(tripId)?.let(leg::refreshedFrom)
+                                ?: throw NotRefreshable()
+                        } else {
+                            leg
+                        }
+                    },
+            )
+
+        /**
+         * What MOTIS itself offers in place of each ride of [journey], by where the ride is among its
+         * legs: rides that fit between the ones around them, as its web app shows under a ride. Each
+         * is the legs to put in ([Itinerary.withAlternative]). Empty when the journey can't be looked
+         * up again, or comes back as another one.
+         */
+        suspend fun rideAlternatives(
+            journey: Itinerary,
+            options: SearchOptions,
+        ): Map<Int, List<List<Leg>>> {
+            val id = journey.refreshId ?: return emptyMap()
+            return runCatching {
+                withContext(computation) {
+                    val answer = motis.refreshItinerary(id, options.toRouting(), appLanguage(), LEG_ALTERNATIVES)
+                    val fresh = answer.toDomain()
+                    if (journey.isRefreshedBy(fresh)) {
+                        answer.legAlternatives().filterKeys { index ->
+                            val ride = journey.legs.getOrNull(index) as? Leg.Transit
+                            ride != null && ride.tripId == (fresh.legs[index] as? Leg.Transit)?.tripId
+                        }
+                    } else {
+                        emptyMap()
+                    }
+                }
+            }.getOrDefault(emptyMap())
+        }
+
         /** Every journey came back as something else. */
         class NotRefreshable : Exception("the refresh answered with different journeys")
 
         private companion object {
             /** Journeys looked up at once when refreshing. */
             const val PARALLEL_REFRESHES = 6
+
+            /** Rides offered in place of one, as many as the MOTIS web app shows. */
+            const val LEG_ALTERNATIVES = 3
         }
     }

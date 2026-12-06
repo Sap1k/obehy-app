@@ -98,6 +98,14 @@ internal fun ItineraryDestination(
         onWhole = { viewModel.act(PlannerAction.ShowWholeJourney(it)) },
         onOpenTrip = onOpenTrip,
         onReplan = { viewModel.act(PlannerAction.Replan) },
+        swaps =
+            RideSwaps(
+                state.swapStyle,
+                state.neighbours,
+                onSwap = { index, swap -> viewModel.act(PlannerAction.SwapRide(index, swap)) },
+                onRetry = { viewModel.act(PlannerAction.RetrySwaps) },
+            ),
+        onRestore = { viewModel.act(PlannerAction.RestoreOriginal) },
     )
     state.alternatives?.let { alternatives ->
         AlternativesSheet(
@@ -177,10 +185,12 @@ internal fun ItineraryScreen(
     onOpenTrip: (Leg.Transit) -> Unit,
     onReplan: () -> Unit,
     modifier: Modifier = Modifier,
+    swaps: RideSwaps? = null,
+    onRestore: () -> Unit = {},
 ) {
     val itinerary = open.itinerary
     val title = stringResource(R.string.times, itinerary.start.expected.clock(), itinerary.end.expected.clock())
-    SharedBounds(itinerary.key, modifier, holdOnExit = covered) {
+    SharedBounds(open.morphKey, modifier, holdOnExit = covered) {
         ObehyHeroScreen(
             title = title,
             onBack = onBack,
@@ -203,15 +213,18 @@ internal fun ItineraryScreen(
             actions = {
                 if (view.focused) WholeJourneyButton(view.framing == MapFraming.Whole, onWhole)
             },
-            header = { JourneyHeader(open, title, query.to?.label(), onReplan) },
+            header = {
+                JourneyHeader(open, title, query.to?.label(), onReplan)
+                OriginalJourneyChip(open.original != null, onRestore)
+            },
         ) {
-            ItineraryTimeline(itinerary, query.from?.label(), query.to?.label(), onOpenTrip)
+            ItineraryTimeline(itinerary, query.from?.label(), query.to?.label(), onOpenTrip, swaps = swaps)
         }
     }
 }
 
 /** The header map and the full-screen map are one thing, morphing between the two screens. */
-private fun mapKey(open: OpenJourney): String = "map:" + open.itinerary.key
+private fun mapKey(open: OpenJourney): String = "map:" + open.morphKey
 
 @Composable
 internal fun JourneyMapDestination(
