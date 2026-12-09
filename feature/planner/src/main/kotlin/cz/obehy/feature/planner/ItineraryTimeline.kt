@@ -2,14 +2,16 @@ package cz.obehy.feature.planner
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,10 +44,10 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,8 +60,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -72,6 +72,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.graphics.shapes.RoundedPolygon
@@ -90,13 +91,15 @@ import cz.obehy.core.ui.HeroTitle
 import cz.obehy.core.ui.MorphingBadge
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.SharedBounds
+import cz.obehy.core.ui.components.AnimatedRow
+import cz.obehy.core.ui.components.AnimatedRows
+import cz.obehy.core.ui.components.Changing
 import cz.obehy.core.ui.components.LineBadge
 import cz.obehy.core.ui.components.LowFloorIcon
 import cz.obehy.core.ui.components.NoticeCard
 import cz.obehy.core.ui.components.PlatformLabel
 import cz.obehy.core.ui.components.RollingText
 import cz.obehy.core.ui.components.RouteHere
-import cz.obehy.core.ui.components.RouteHereBadge
 import cz.obehy.core.ui.components.RouteMark
 import cz.obehy.core.ui.components.RouteProgress
 import cz.obehy.core.ui.components.RouteRow
@@ -117,10 +120,8 @@ import cz.obehy.core.ui.icon
 import cz.obehy.core.ui.pressScale
 import cz.obehy.core.ui.rideMorphKey
 import cz.obehy.core.ui.scaledBy
-import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
-import kotlin.math.abs
 
 /** How often a journey is checked for what has gone wrong, and its stage brought up to date. */
 private const val PROGRESS_EVERY_MS = 10_000L
@@ -129,7 +130,8 @@ private const val PROGRESS_EVERY_MS = 10_000L
  * A journey as one continuous line: each ride in its route's colour between the stops where you
  * board and alight, walks dotted with the time to spare, the stops in between folded away. Once
  * under way, what's gone by is muted. [fromName] and [toName] name the ends when they are an
- * address rather than a stop. [scroll] is what the screen scrolls by, for a swapped ride to stay put.
+ * address rather than a stop.
+ * When the journey changes, what comes and goes makes its room smoothly, and what changes fades over.
  */
 @Composable
 internal fun ItineraryTimeline(
@@ -139,7 +141,6 @@ internal fun ItineraryTimeline(
     onOpenTrip: (Leg.Transit) -> Unit,
     modifier: Modifier = Modifier,
     swaps: RideSwaps? = null,
-    scroll: ScrollState? = null,
 ) {
     val walk = walkStroke()
     val legs = itinerary.legs
@@ -147,8 +148,9 @@ internal fun ItineraryTimeline(
     val needed = maxOf(rememberTimeColumnWidth(legs.flatMap { it.times() }), rememberDurationWidth(legs))
     // Never narrower than it was: swapping a late ride for one on time mustn't move everything sideways.
     val widest = remember(LocalDensity.current) { mutableStateOf(0.dp) }
-    val width = maxOf(needed, widest.value)
-    SideEffect { widest.value = width }
+    val target = maxOf(needed, widest.value)
+    SideEffect { widest.value = target }
+    val width by animateDpAsState(target, MaterialTheme.motionScheme.defaultSpatialSpec())
     val clock = rememberSmoothNow()
     val now = remember(clock) { { clock.value } }
     val checkedAt = rememberNow(PROGRESS_EVERY_MS)
@@ -157,80 +159,75 @@ internal fun ItineraryTimeline(
     var unfolded by rememberSaveable { mutableStateOf(listOf<String>()) }
     val spans =
         remember(legs, unfolded) { legs.timelineSpans(legs.indices.filter { legs.foldKey(it) in unfolded }.toSet()) }
-    val anchor = remember { SwapAnchor() }
-    // Long enough for the rows above a swapped ride, and the header over them, to settle.
-    LaunchedEffect(itinerary.key) {
-        delay(ANCHOR_MS)
-        anchor.release()
-    }
-    Column(modifier) {
-        // One span for each row, handed out in the order the rows are laid out.
-        val rows = spans.iterator()
+    val rows = mutableListOf<AnimatedRow>()
 
-        fun progress(here: RouteHere) = RouteProgress(rows.next(), now, here)
-        val onFoot = walkHere()
-        val missed = trouble as? JourneyTrouble.MissedChange
-        legs.forEachIndexed { index, leg ->
-            val previous = legs.getOrNull(index - 1)
-            val next = legs.getOrNull(index + 1)
-            when (leg) {
-                is Leg.Walk -> {
-                    if (previous == null) {
-                        StopRow(
-                            fromName ?: leg.from.name,
-                            leg.start,
-                            null,
-                            RouteMark.Stop,
-                            null,
-                            walk,
-                            width,
-                            progress(onFoot),
-                        )
-                    }
-                    WalkRow(
-                        leg,
-                        spare = legs.spareAfterWalk(index),
-                        shortBy = missed?.takeIf { it.departing === next }?.shortBy,
-                        walk,
-                        width,
-                        progress(onFoot),
-                    )
-                    if (next == null) {
-                        StopRow(
-                            toName ?: leg.to.name,
-                            leg.end,
-                            null,
-                            RouteMark.End,
-                            walk,
-                            null,
-                            width,
-                            progress(onFoot),
-                        )
+    // By what a row is for rather than which ride it's of: a ride swapped for another is the same row.
+    fun row(
+        key: String,
+        vararg progress: RouteProgress,
+        content: @Composable () -> Unit,
+    ) {
+        rows += AnimatedRow(key, { progress.any { it.span.holds(it.now()) } }, content)
+    }
+    // One span for each row, handed out in the order the rows are laid out.
+    val ahead = spans.iterator()
+
+    fun progress(here: RouteHere) = RouteProgress(ahead.next(), now, here)
+    var boarded = 0
+    val onFoot = walkHere()
+    val missed = trouble as? JourneyTrouble.MissedChange
+    legs.forEachIndexed { index, leg ->
+        val previous = legs.getOrNull(index - 1)
+        val next = legs.getOrNull(index + 1)
+        when (leg) {
+            is Leg.Walk -> {
+                if (previous == null) {
+                    val at = progress(onFoot)
+                    row("start", at) {
+                        StopRow(fromName ?: leg.from.name, leg.start, null, RouteMark.Stop, null, walk, width, at)
                     }
                 }
-
-                is Leg.Transit -> {
-                    val ride = RouteStroke(routeLineColor(leg.color))
-                    val riding = rideHere(leg)
-                    // Straight off one ride onto the next: no walk row to say it won't work.
-                    if (previous is Leg.Transit && missed?.departing === leg) ShortNote(missed.shortBy, width)
-                    // When the vehicle just goes on as this ride, the previous ride's last stop is this one's first.
-                    if (!leg.staySeated) {
-                        StopRow(
-                            leg.from.name,
-                            leg.start,
-                            leg.from,
-                            RouteMark.Stop,
-                            above = walk.takeIf { previous is Leg.Walk },
-                            below = ride,
-                            width = width,
-                            progress = progress(riding),
-                        )
+                val shortBy = missed?.takeIf { it.departing === next }?.shortBy
+                val along = progress(onFoot)
+                row(if (next == null) "walk to end" else "walk $boarded", along) {
+                    WalkRow(leg, legs.spareAfterWalk(index), shortBy, walk, width, along)
+                }
+                if (next == null) {
+                    val at = progress(onFoot)
+                    row("end", at) {
+                        StopRow(toName ?: leg.to.name, leg.end, null, RouteMark.End, walk, null, width, at)
                     }
-                    val fold = legs.foldKey(index)
-                    val open = fold in unfolded
-                    val card = progress(riding)
-                    val stops = List(if (open) leg.intermediateStops.size else 0) { progress(riding) }
+                }
+            }
+
+            is Leg.Transit -> {
+                val number = boarded++
+                val ride =
+                    key("ride $number") {
+                        val color by animateColorAsState(
+                            routeLineColor(leg.color),
+                            MaterialTheme.motionScheme.defaultEffectsSpec(),
+                        )
+                        RouteStroke(color)
+                    }
+                val riding = rideHere(leg)
+                // Straight off one ride onto the next: no walk row to say it won't work.
+                if (previous is Leg.Transit && missed?.departing === leg) {
+                    row("short $number") { ShortNote(missed.shortBy, width) }
+                }
+                // When the vehicle just goes on as this ride, the previous ride's last stop is this one's first.
+                if (!leg.staySeated) {
+                    val at = progress(riding)
+                    val above = walk.takeIf { previous is Leg.Walk }
+                    row("board $number", at) {
+                        StopRow(leg.from.name, leg.start, leg.from, RouteMark.Stop, above, ride, width, at)
+                    }
+                }
+                val fold = legs.foldKey(index)
+                val open = fold in unfolded
+                val card = progress(riding)
+                val stops = List(if (open) leg.intermediateStops.size else 0) { progress(riding) }
+                row("ride $number", card, *stops.toTypedArray()) {
                     RideRow(
                         leg,
                         ride,
@@ -244,95 +241,34 @@ internal fun ItineraryTimeline(
                         swap = { card ->
                             SwappableRide(
                                 swaps?.neighbours?.get(index),
-                                onSwap = {
-                                    anchor.hold(index, it.index, itinerary.key)
-                                    swaps?.onSwap?.invoke(index, it)
-                                },
+                                onSwap = { swaps?.onSwap?.invoke(index, it) },
                                 onRetry = { swaps?.onRetry?.invoke() },
-                                modifier =
-                                    Modifier.onGloballyPositioned {
-                                        anchor.placed(index, itinerary.key, it.positionInWindow().y, scroll)
-                                    },
                                 content = card,
                             )
                         },
                     )
-                    val continues = (next as? Leg.Transit)?.takeIf { it.staySeated }
-                    StopRow(
-                        leg.to.name,
-                        leg.end,
-                        leg.to,
-                        when {
-                            next == null -> RouteMark.End
-                            continues != null -> RouteMark.Through
-                            else -> RouteMark.Stop
-                        },
-                        above = ride,
-                        below =
-                            continues?.let {
-                                RouteStroke(
-                                    routeLineColor(it.color),
-                                )
-                            } ?: walk.takeIf { next is Leg.Walk },
-                        width = width,
-                        progress = progress(riding),
-                    )
+                }
+                val continues = (next as? Leg.Transit)?.takeIf { it.staySeated }
+                val at = progress(riding)
+                val last =
+                    when {
+                        next == null -> RouteMark.End
+                        continues != null -> RouteMark.Through
+                        else -> RouteMark.Stop
+                    }
+                val below =
+                    continues?.let { RouteStroke(routeLineColor(it.color)) } ?: walk.takeIf { next is Leg.Walk }
+                row(if (next == null) "end" else "alight $number", at) {
+                    StopRow(leg.to.name, leg.end, leg.to, last, ride, below, width, at)
                 }
             }
         }
     }
+    AnimatedRows(rows, modifier)
 }
 
 /** What tells the ride at [index] from any other for folding its stops. */
 private fun List<Leg>.foldKey(index: Int): String = (get(index) as? Leg.Transit)?.tripId ?: index.toString()
-
-/** How long a swapped ride is held where it was while the journey around it changes. */
-private const val ANCHOR_MS = 700L
-
-/**
- * Keeps a ride that was swapped where it was on screen. A swap can change what's above it (another
- * ride and walk before an earlier one, the way back to the original in the header), and the ride
- * under the finger would jump away with it; the screen scrolls by as much instead.
- */
-private class SwapAnchor {
-    private class Held(
-        val index: Int,
-        val top: Float,
-        val from: String,
-    )
-
-    private val tops = mutableMapOf<Int, Float>()
-    private var held: Held? = null
-
-    /** The ride at [index] of the [journey] is being swapped, to be found at [next] in the one it becomes. */
-    fun hold(
-        index: Int,
-        next: Int,
-        journey: String,
-    ) {
-        held = tops[index]?.let { Held(next, it, journey) }
-    }
-
-    fun release() {
-        held = null
-    }
-
-    /** The ride at [index] of the [journey] has its [top] here in the window now. */
-    fun placed(
-        index: Int,
-        journey: String,
-        top: Float,
-        scroll: ScrollState?,
-    ) {
-        val held = held
-        if (held == null || journey == held.from) {
-            tops[index] = top
-        } else if (index == held.index && scroll != null && !scroll.isScrollInProgress) {
-            val moved = top - held.top
-            if (abs(moved) >= 1f) scroll.dispatchRawDelta(moved)
-        }
-    }
-}
 
 /** What has gone wrong with the journey, and the way out of it. */
 @Composable
@@ -406,7 +342,12 @@ internal fun JourneyHeader(
     val clock by rememberNow(PROGRESS_EVERY_MS)
     val trouble = remember(itinerary, clock) { itinerary.troubleAt(clock) }
     val under = trouble == null && itinerary.legs.stageAt(clock) != null
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s)) {
+    // A swap can bring trouble or be the end of it: what's under the header glides rather than jumps.
+    val resize = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    Column(
+        modifier.animateContentSize(resize),
+        verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
+    ) {
         if (under) {
             Stage(itinerary.legs, toName, clock)
             JourneySummary(open)
@@ -617,7 +558,9 @@ private fun DurationNote(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Changing(text, alignment = Alignment.CenterEnd) {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -686,14 +629,19 @@ private fun StopRow(
             horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                name,
-                Modifier.weight(1f).semantics { if (passed) stateDescription = spoken },
-                style = style,
-                color = if (passed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            )
+            Changing(name, Modifier.weight(1f)) {
+                Text(
+                    it,
+                    Modifier.semantics { if (passed) stateDescription = spoken },
+                    style = style,
+                    color =
+                        if (passed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+            }
             TimeBasis(time)
-            call?.track?.let { PlatformLabel(it, call.trackChanged) }
+            Changing(call?.track to (call?.trackChanged == true), alignment = Alignment.CenterEnd) { (track, moved) ->
+                track?.let { PlatformLabel(it, moved) }
+            }
         }
     }
 }
@@ -754,6 +702,15 @@ private fun RideRow(
     }
 }
 
+/** How a ride's badge looks: a change of any of it is a change of badge. */
+private data class LineLook(
+    val mode: Mode,
+    val name: String,
+    val color: String?,
+    val textColor: String?,
+    val cancelled: Boolean,
+)
+
 /**
  * A ride: its line up top, where it's heading, and the way to fold out its stops. A [steady] one is
  * as tall whichever ride it is, so that swapping it for another moves nothing under it.
@@ -800,7 +757,10 @@ private fun RideCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LineBadge(ride, Modifier.weight(1f, fill = false))
+                Changing(
+                    LineLook(ride.mode, ride.name, ride.color, ride.textColor, ride.cancelled),
+                    Modifier.weight(1f, fill = false),
+                ) { LineBadge(it.mode, it.name, it.color, it.textColor, cancelled = it.cancelled) }
                 if (ride.accessible == true) LowFloorIcon()
             }
             if (ride.cancelled) {
@@ -813,7 +773,7 @@ private fun RideCard(
             // On its own line, so a long train name can never squeeze it.
             val headsign = ride.headsign
             if (headsign != null) {
-                Headsign(headsign, maxLines = if (steady) 1 else Int.MAX_VALUE)
+                Changing(headsign) { Headsign(it, maxLines = if (steady) 1 else Int.MAX_VALUE) }
             } else if (steady) {
                 Box(Modifier.alpha(0f).clearAndSetSemantics {}) { Headsign("") }
             }
@@ -864,11 +824,13 @@ private fun StopsToggle(
             ),
         contentPadding = ButtonDefaults.contentPaddingFor(height),
     ) {
-        Text(
-            pluralStringResource(R.plurals.stops_between, stops, stops),
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-        )
+        Changing(stops) {
+            Text(
+                pluralStringResource(R.plurals.stops_between, it, it),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        }
         Icon(
             Icons.Rounded.ExpandMore,
             contentDescription = null,
@@ -1032,12 +994,14 @@ private fun WalkRow(
             if (shortBy != null) {
                 ShortBy(shortBy)
             } else {
-                spare?.takeIf { it.toMinutes() > 0 }?.let {
-                    Text(
-                        stringResource(R.string.spare, it.spoken()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                spare?.takeIf { it.toMinutes() > 0 }?.let { left ->
+                    Changing(stringResource(R.string.spare, left.spoken())) {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

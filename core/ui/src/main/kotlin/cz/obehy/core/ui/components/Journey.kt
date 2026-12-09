@@ -78,10 +78,18 @@ fun routeColorsIn(
     hex: String?,
     textHex: String? = null,
 ): RouteColors {
-    val container = parseHex(hex) ?: return RouteColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
+    val own = ownRouteColors(hex, textHex) ?: return RouteColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
+    return own.copy(outline = scheme.outline.takeIf { own.container.blendsInto(scheme.surface) })
+}
+
+/** [routeColors] where there's no theme to fall back on: null when the feed gives none. */
+fun ownRouteColors(
+    hex: String?,
+    textHex: String? = null,
+): RouteColors? {
+    val container = parseHex(hex) ?: return null
     val content = parseHex(textHex) ?: if (container.luminance() > 0.5f) DarkLettering else Color.White
-    val outline = scheme.outline.takeIf { container.blendsInto(scheme.surface) }
-    return RouteColors(container, content, outline)
+    return RouteColors(container, content)
 }
 
 /** Whether this colour would all but disappear on [background]; such route colours get an edge. */

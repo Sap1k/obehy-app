@@ -119,7 +119,7 @@ internal fun SettingsScreen(
         }
         Section(R.string.settings_theme) { ChoiceList(themeChoices.toItems(), settings.theme, onTheme) }
         Section(R.string.settings_history) { HistoryControls(onClearHistory) }
-        if (integerResource(UiR.integer.show_experiments) != 0) {
+        if (integerResource(UiR.integer.show_experiments) != 0 && Experiment.entries.isNotEmpty()) {
             Section(R.string.settings_experiments) { Experiments(settings, onVariant) }
         }
     }

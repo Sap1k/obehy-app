@@ -126,33 +126,18 @@ class JourneyMomentTest {
     }
 
     @Test
-    fun `the bar runs walks and waits together, each ride on its own, with a point at each change`() {
-        val bar = legs.barAt(at(10))
+    fun `a ride's progress runs to where it's left, also where the vehicle goes on`() {
+        val hop = ride(0, 10).copy(intermediateStops = emptyList())
+        assertEquals(RideProgress(600, 300), listOf(hop).rideProgress(at(5)))
 
-        assertEquals(
-            listOf(7 * 60 to null, 13 * 60 to first, 5 * 60 to null, 15 * 60 to second, 5 * 60 to null),
-            bar.parts.map { it.seconds to it.ride },
-        )
-        assertEquals(listOf(20 * 60), bar.changes)
-        assertEquals(45 * 60, bar.seconds)
-        assertEquals(10 * 60, bar.done)
-    }
+        val on = hop.copy(start = TimePoint(at(12)), end = TimePoint(at(20)), staySeated = true)
+        assertEquals(RideProgress(1200, 840), listOf(hop, on).rideProgress(at(14)))
 
-    @Test
-    fun `the bar is empty before the journey, full after it, and has no change where the vehicle goes on`() {
-        assertEquals(0f, legs.barAt(at(-5)).fraction)
-        assertEquals(1f, legs.barAt(at(50)).fraction)
-        assertEquals(0.5f, listOf(ride(0, 10)).barAt(at(5)).fraction)
-        assertEquals(emptyList<Int>(), listOf(first, ride(22, 30, staySeated = true)).barAt(at(0)).changes)
-    }
-
-    @Test
-    fun `a ride that leaves before the one before it arrives doesn't run the bar backwards`() {
-        val late = first.copy(end = TimePoint(at(20), at(28), realtime = true))
-        val bar = listOf(late, second).barAt(at(26))
-
-        assertEquals(listOf(21 * 60 to late, 12 * 60 to second), bar.parts.map { it.seconds to it.ride })
-        assertEquals(33 * 60, bar.seconds)
-        assertEquals(19 * 60, bar.done)
+        // Late, it's as long as it now takes.
+        val late = hop.copy(end = TimePoint(at(10), at(15), realtime = true))
+        assertEquals(RideProgress(900, 720), listOf(late).rideProgress(at(12)))
+        // Off board there's none.
+        assertNull(listOf(hop).rideProgress(at(-1)))
+        assertNull(listOf(hop).rideProgress(at(11)))
     }
 }

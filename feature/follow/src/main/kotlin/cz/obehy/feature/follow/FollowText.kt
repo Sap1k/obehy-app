@@ -18,22 +18,20 @@ import java.util.Locale
 internal class FollowWords(
     val leave: String,
     val rideAt: String,
-    val rideFromAt: String,
-    val from: String,
+    /** "in 4 min" */
+    val within: String,
     val platform: String,
     val late: String,
     val walkTo: String,
     val walkToEnd: String,
     val arrive: String,
     val getOff: String,
-    val arrives: String,
-    val change: String,
     val arrived: String,
     val cancelled: String,
     val missed: String,
+    val missedBy: String,
     val ride: String,
-    val stepRide: String,
-    val stepWalk: String,
+    val then: String,
     val hours: String,
     val minutes: String,
     val asOf: String,
@@ -55,26 +53,44 @@ internal sealed interface FollowSign {
 }
 
 /**
- * A followed journey at one instant, in words: what to do now as the [title], what it leads to as
- * the [text], the one time that matters for the status bar ([chip]), and the [steps] still ahead.
+ * A followed journey at one instant, in words: where to get off, what to catch or where to walk as the
+ * [title], which a Now Bar shows with nothing but the [chip] under it, so it never has that time in it;
+ * more about it as the [text], the one time that matters for the status bar ([chip]), the ride whose line shows as a
+ * badge beside them ([ride]), and what comes [next] when it's opened out.
  */
 internal data class FollowContent(
     val title: String,
     val text: String?,
     val chip: String?,
-    val steps: List<String>,
+    val ride: Leg.Transit? = null,
     val sign: FollowSign,
+    val next: String? = null,
+    /** Said small above the words: how far, how late. */
+    val about: String? = null,
     /** Something ahead won't work as planned; the [title] says what. */
     val troubled: Boolean = false,
     /** Said small beside the rest when the times couldn't be brought up to date: "As of 08:12". */
     val note: String? = null,
 )
 
+/** The notification opened out: what the title leads to, then what comes after that. */
+internal val FollowContent.opened: String get() = listOfNotNull(text, next).joinToString("\n")
+
+/** What a ride's badge says under its icon: its line, or of a long one ("R 9 Vysočina") how it starts. */
+internal val Leg.Transit.badge: String?
+    get() = listOf(shownLine, shownLine.substringBefore(' ')).firstOrNull { it.length <= LONGEST_BADGE }
+
+/** As many letters as a notification's badge has room for. */
+private const val LONGEST_BADGE = 6
+
 /**
- * The notification opened out where Android has no journey bar to draw (before 16): what the title
- * leads to, then the steps still ahead, a line each.
+ * What a ride is called. A train that isn't a suburban line goes by its full name, number and all
+ * ("RJ 384"), as the journey's screen and the station's boards have it: "RJ" could be any of them.
  */
-internal val FollowContent.opened: String get() = (listOfNotNull(text) + steps).joinToString("\n")
+private val Leg.Transit.shownLine: String get() = if (mode in NUMBERED) name else line ?: name
+
+/** The kinds of train told apart by their number, not by a line. */
+private val NUMBERED = setOf(Mode.RegionalRail, Mode.LongDistanceRail, Mode.HighSpeedRail, Mode.NightRail)
 
 /**
  * Since when a followed journey's times stand, when that's too long ago to pass over in silence:
@@ -109,19 +125,27 @@ internal fun followContent(
     // Once it's over there's nothing left that could have changed.
     val note = asOf?.takeUnless { moment is JourneyMoment.Over }?.let { words.asOf.format(locale, teller.clock(it)) }
     val told = teller.tell(moment, itinerary.legs, destination).copy(note = note)
-    val steps = teller.steps(itinerary.legs)
-    val trouble = itinerary.troubleAt(now) ?: return told.copy(steps = steps)
-    val title =
-        when (trouble) {
-            is JourneyTrouble.Cancelled -> {
-                words.cancelled.format(locale, teller.label(trouble.ride))
-            }
-
-            is JourneyTrouble.MissedChange -> {
-                words.missed.format(locale, teller.label(trouble.departing), teller.length(trouble.shortBy))
-            }
+    val trouble =
+        itinerary.troubleAt(now) ?: return told.copy(next = told.next ?: teller.next(itinerary.legs, told.ride))
+    return when (trouble) {
+        is JourneyTrouble.Cancelled -> {
+            told.copy(
+                title = words.cancelled.format(locale, teller.label(trouble.ride)),
+                text = listOfNotNull(told.title, told.text).joinToString(", "),
+                troubled = true,
+            )
         }
-    return told.copy(title = title, text = told.title, steps = steps, troubled = true)
+
+        is JourneyTrouble.MissedChange -> {
+            val by = words.missedBy.format(locale, teller.label(trouble.departing), teller.length(trouble.shortBy))
+            told.copy(
+                title = words.missed,
+                text = by,
+                next = listOfNotNull(told.title, told.text).joinToString(", "),
+                troubled = true,
+            )
+        }
+    }
 }
 
 private class Teller(
@@ -144,15 +168,9 @@ private class Teller(
         }
     }
 
-    /**
-     * "Tram 9": the line, with what kind of transport it is where that has a name. A train that
-     * isn't a suburban line goes by its full name, number and all ("Train RJ 384"), as the
-     * journey's screen and the station's boards have it: "Train RJ" could be any of them.
-     */
-    fun label(ride: Leg.Transit): String {
-        val line = if (ride.mode in NUMBERED) ride.name else ride.line ?: ride.name
-        return words.mode(ride.mode)?.let { words.ride.format(locale, it, line) } ?: line
-    }
+    /** "Tram 9": the line, with what kind of transport it is where that has a name. */
+    fun label(ride: Leg.Transit): String =
+        words.mode(ride.mode)?.let { words.ride.format(locale, it, ride.shownLine) } ?: ride.shownLine
 
     private fun platform(ride: Leg.Transit): String? = ride.from.track?.let { words.platform.format(locale, it) }
 
@@ -160,13 +178,9 @@ private class Teller(
 
     private fun said(vararg pieces: String?): String = pieces.filterNotNull().joinToString(", ")
 
-    /** "Tram 9 at 08:12, platform 2, 3 min late" */
+    /** "Tram 9 at 08:12" */
     private fun boarding(ride: Leg.Transit): String =
-        said(
-            words.rideAt.format(locale, label(ride), clock(ride.start.expected)),
-            platform(ride),
-            late(ride.start.delayMinutes),
-        )
+        words.rideAt.format(locale, label(ride), clock(ride.start.expected))
 
     fun tell(
         moment: JourneyMoment,
@@ -183,23 +197,18 @@ private class Teller(
             }
 
             is JourneyMoment.Waiting -> {
-                waiting(moment)
+                catch(moment.ride, FollowSign.Waiting)
             }
 
             is JourneyMoment.Riding -> {
                 val ride = moment.ride
                 FollowContent(
-                    title = words.getOff.format(locale, moment.alight.name),
-                    text =
-                        said(
-                            label(ride),
-                            words.arrives.format(locale, clock(moment.arrival.expected)),
-                            words.inStops(moment.stopsLeft),
-                            late(moment.arrival.delayMinutes),
-                        ),
+                    title = moment.alight.name,
+                    text = words.getOff.format(locale, clock(moment.arrival.expected)),
+                    about = said(words.inStops(moment.stopsLeft), late(moment.arrival.delayMinutes)),
                     chip = clock(moment.arrival.expected),
-                    steps = emptyList(),
                     sign = FollowSign.Moving(ride.mode),
+                    ride = ride,
                 )
             }
 
@@ -208,7 +217,6 @@ private class Teller(
                     title = words.arrived,
                     text = destination ?: legs.lastOrNull { it is Leg.Transit }?.to?.name,
                     chip = null,
-                    steps = emptyList(),
                     sign = FollowSign.Arrived,
                 )
             }
@@ -224,31 +232,28 @@ private class Teller(
         return when {
             ride == null -> {
                 FollowContent(
-                    title = words.leave.format(locale, clock(moment.leaveAt)),
-                    text = said(walkToEnd(destination), words.arrive.format(locale, clock(legs.last().end.expected))),
+                    title = walkToEnd(destination),
+                    text = words.leave.format(locale, clock(moment.leaveAt)),
+                    about = words.arrive.format(locale, clock(legs.last().end.expected)),
                     chip = clock(moment.leaveAt),
-                    steps = emptyList(),
                     sign = FollowSign.Moving(Mode.Walk),
                 )
             }
 
             walk != null -> {
                 FollowContent(
-                    title = words.leave.format(locale, clock(moment.leaveAt)),
-                    text =
-                        said(
-                            words.rideFromAt.format(locale, label(ride), ride.from.name, clock(ride.start.expected)),
-                            platform(ride),
-                            late(ride.start.delayMinutes),
-                        ),
+                    title = words.walkTo.format(locale, ride.from.name),
+                    text = words.leave.format(locale, clock(moment.leaveAt)),
+                    next = said(boarding(ride), platform(ride)),
+                    about = late(ride.start.delayMinutes),
                     chip = clock(moment.leaveAt),
-                    steps = emptyList(),
                     sign = FollowSign.Moving(Mode.Walk),
+                    ride = ride,
                 )
             }
 
             else -> {
-                waiting(JourneyMoment.Waiting(ride, from = null))
+                catch(ride, FollowSign.Waiting)
             }
         }
     }
@@ -264,85 +269,67 @@ private class Teller(
             to == null -> {
                 val end = legs.last().end.expected
                 FollowContent(
-                    walkToEnd(destination),
-                    words.arrive.format(locale, clock(end)),
-                    clock(end),
-                    emptyList(),
-                    sign,
+                    title = walkToEnd(destination),
+                    text = words.arrive.format(locale, clock(end)),
+                    chip = clock(end),
+                    sign = sign,
                 )
             }
 
-            moment.from != null -> {
-                change(to, sign)
-            }
-
             else -> {
-                val title = words.walkTo.format(locale, to.from.name)
-                FollowContent(title, boarding(to), clock(to.start.expected), emptyList(), sign)
+                catch(to, sign, moment.walk)
             }
         }
     }
 
-    private fun waiting(moment: JourneyMoment.Waiting): FollowContent {
-        val ride = moment.ride
-        if (moment.from != null) return change(ride, FollowSign.Waiting)
-        return FollowContent(
-            title = words.rideAt.format(locale, label(ride), clock(ride.start.expected)),
-            text = said(words.from.format(locale, ride.from.name), platform(ride), late(ride.start.delayMinutes)),
-            chip = clock(ride.start.expected),
-            steps = emptyList(),
-            sign = FollowSign.Waiting,
-        )
-    }
-
-    /** Between two rides, on foot or at the stop: how long there is, and what to catch. */
-    private fun change(
-        to: Leg.Transit,
+    /** A ride to catch, from the stop or changing onto it: how long there is, and where it goes from. */
+    private fun catch(
+        ride: Leg.Transit,
         sign: FollowSign,
-    ): FollowContent =
-        FollowContent(
-            title = words.change.format(locale, to.from.name, length(Duration.between(now, to.start.expected))),
-            text = boarding(to),
-            chip = clock(to.start.expected),
-            steps = emptyList(),
+        walk: Leg.Walk? = null,
+    ): FollowContent {
+        val stop = ride.from.name
+        val where = if (walk != null && walk.from.name != stop) words.walkTo.format(locale, stop) else stop
+        val left = Duration.between(now, ride.start.expected)
+        return FollowContent(
+            title = label(ride),
+            text = said(where, platform(ride)),
+            about =
+                said(
+                    if (left < SOON) {
+                        words.within.format(locale, length(left))
+                    } else {
+                        clock(ride.start.expected)
+                    },
+                    late(ride.start.delayMinutes),
+                ),
+            chip = clock(ride.start.expected),
+            ride = ride,
             sign = sign,
         )
+    }
 
     private fun walkToEnd(destination: String?): String =
         destination?.let { words.walkTo.format(locale, it) } ?: words.walkToEnd
 
-    /** What's still ahead, a line each: rides with where they're left, and walks worth the name. */
-    fun steps(legs: List<Leg>): List<String> =
-        legs.filter { now < it.end.expected }.mapNotNull { leg ->
-            when (leg) {
-                is Leg.Transit -> {
-                    words.stepRide.format(
-                        locale,
-                        clock(leg.start.expected),
-                        label(leg),
-                        leg.to.name,
-                        clock(leg.end.expected),
-                    )
-                }
-
-                is Leg.Walk -> {
-                    if (leg.duration < SHORTEST_WALK) {
-                        null
-                    } else {
-                        words.stepWalk.format(locale, clock(leg.start.expected), length(leg.duration))
-                    }
-                }
-            }
-        }
+    /** The ride to change onto after the one being told about ([told]), if there is one. */
+    fun next(
+        legs: List<Leg>,
+        told: Leg.Transit?,
+    ): String? {
+        told ?: return null
+        val ride =
+            legs
+                .drop(legs.indexOf(told) + 1)
+                .firstOrNull { it is Leg.Transit && !it.staySeated } as? Leg.Transit ?: return null
+        return words.then.format(locale, boarding(ride))
+    }
 
     private companion object {
         const val MINUTES_IN_HOUR = 60
         const val SECONDS_TO_ROUND_UP = 59L
 
-        /** The kinds of train told apart by their number, not by a line. */
-        val NUMBERED = setOf(Mode.RegionalRail, Mode.LongDistanceRail, Mode.HighSpeedRail, Mode.NightRail)
-
-        /** A walk shorter than this is a few steps across a platform: not worth a line. */
-        val SHORTEST_WALK: Duration = Duration.ofMinutes(1)
+        /** A ride leaving within this is told by how long that is, not by the clock. */
+        val SOON: Duration = Duration.ofHours(1)
     }
 }

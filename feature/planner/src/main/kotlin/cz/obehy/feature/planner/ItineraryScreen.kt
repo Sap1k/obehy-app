@@ -46,6 +46,7 @@ import cz.obehy.core.model.focusAt
 import cz.obehy.core.ui.ObehyHeroScreen
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.SharedBounds
+import cz.obehy.core.ui.components.Changing
 import cz.obehy.core.ui.components.clock
 import cz.obehy.core.ui.components.rememberNow
 import kotlinx.coroutines.delay
@@ -253,7 +254,6 @@ internal fun ItineraryScreen(
                     query.to?.label(),
                     onOpenTrip,
                     swaps = swaps,
-                    scroll = scroll,
                 )
                 // Room to scroll the end of the journey clear of the chip over it.
                 Spacer(Modifier.height(ObehyTheme.spacing.xxxl))
@@ -318,13 +318,12 @@ internal fun JourneySummary(
         horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(open.itinerary.duration.spoken(), style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1)
-        Text(
-            transfersText(open.itinerary.transfers),
-            style = MaterialTheme.typography.bodySmall,
-            color = quiet,
-            maxLines = 1,
-        )
+        Changing(open.itinerary.duration.spoken()) {
+            Text(it, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1)
+        }
+        Changing(transfersText(open.itinerary.transfers)) {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = quiet, maxLines = 1)
+        }
         Spacer(Modifier.weight(1f))
         Text(
             when {

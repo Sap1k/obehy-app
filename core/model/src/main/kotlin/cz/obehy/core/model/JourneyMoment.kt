@@ -88,66 +88,31 @@ private fun List<Leg>.riding(
     return JourneyMoment.Riding(ride, onBoard.last().to, onBoard.last().end, stops[next], stops.size - next)
 }
 
-/** One stretch of a [JourneyBar]: [seconds] on the [ride], or on foot and waiting when there is none. */
-data class JourneyBarPart(
-    val seconds: Int,
-    val ride: Leg.Transit?,
-)
-
-/**
- * A journey as one bar of time: its [parts] end to end, the [changes] between rides as seconds
- * from the start, and how much of its [seconds] are [done].
- */
-data class JourneyBar(
-    val parts: List<JourneyBarPart>,
-    val changes: List<Int>,
+/** How far a ride has got: how many [seconds] it takes, and how many of those are [done]. */
+data class RideProgress(
     val seconds: Int,
     val done: Int,
-) {
-    /** How far through, 0 to 1. */
-    val fraction: Float get() = if (seconds == 0) 1f else done.toFloat() / seconds
-}
+)
 
-/** The [JourneyBar] of these legs at [now], by the times expected: walks and waits run together. */
-fun List<Leg>.barAt(now: Instant): JourneyBar {
-    if (isEmpty()) return JourneyBar(emptyList(), emptyList(), 0, 0)
-    val start = first().start.expected
-    val parts = mutableListOf<JourneyBarPart>()
-    val changes = mutableListOf<Int>()
-    var reached = start
-    // Where the last ride was left, as seconds from the start.
-    var leftAt: Int? = null
-
-    fun add(
-        until: Instant,
-        ride: Leg.Transit?,
-    ) {
-        val seconds = Duration.between(reached, until).seconds.toInt()
-        if (seconds <= 0) return
-        val last = parts.lastOrNull()
-        if (ride == null && last != null && last.ride == null) {
-            parts[parts.lastIndex] = last.copy(seconds = last.seconds + seconds)
-        } else {
-            parts += JourneyBarPart(seconds, ride)
-        }
-        reached = until
-    }
-    for (leg in this) {
-        if (leg is Leg.Transit) {
-            leftAt?.takeUnless { leg.staySeated }?.let { changes += it }
-            add(leg.start.expected, null)
-            add(leg.end.expected, leg)
-            leftAt = Duration.between(start, reached).seconds.toInt()
-        } else {
-            add(leg.end.expected, null)
-        }
-    }
-    val seconds = Duration.between(start, reached).seconds.toInt()
-    val done =
+/** The [RideProgress] of the ride on board at [now], to where it's got off; null when there's none. */
+fun List<Leg>.rideProgress(now: Instant): RideProgress? {
+    if (momentAt(now) !is JourneyMoment.Riding) return null
+    val index = indexOfFirst { now < it.end.expected }
+    // Back to where the vehicle was boarded, and on to where it's left: it may go by several names.
+    var first = index
+    while ((this[first] as Leg.Transit).staySeated && getOrNull(first - 1) is Leg.Transit) first--
+    val onBoard =
+        listOf(this[first] as Leg.Transit) +
+            drop(first + 1).takeWhile { it is Leg.Transit && it.staySeated }.map { it as Leg.Transit }
+    val start = onBoard.first().start.expected
+    val whole = Duration.between(start, onBoard.last().end.expected).seconds
+    if (whole <= 0) return null
+    return RideProgress(
+        whole.toInt(),
         Duration
             .between(start, now)
             .seconds
-            .coerceIn(0, seconds.toLong())
-            .toInt()
-    return JourneyBar(parts, changes, seconds, done)
+            .coerceIn(0L, whole)
+            .toInt(),
+    )
 }

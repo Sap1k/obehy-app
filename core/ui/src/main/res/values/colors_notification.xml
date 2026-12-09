@@ -2,8 +2,7 @@
 <resources>
     <!-- For what the system draws for us (notifications), which can't read the Compose theme (Theme.kt). -->
     <color name="notification_accent">#246568</color>
-    <!-- A stretch of a journey without a line's colour: on foot, or waiting. -->
-    <color name="notification_on_foot">#8A9A9B</color>
-    <!-- What shows where a journey has got to on its bar: Night on light, Paper on dark, as the shade is. -->
+    <color name="notification_on_accent">#FFFFFF</color>
+    <!-- What shows where a ride has got to on its bar: Night on light, Paper on dark, as the shade is. -->
     <color name="notification_tracker">#102B2D</color>
 </resources>

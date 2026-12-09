@@ -655,7 +655,6 @@ private fun DetailPane(
                 query.to?.label(),
                 onOpenTrip,
                 swaps = swaps,
-                scroll = scroll,
             )
             // Room to scroll the end of the journey clear of the chip over it.
             Spacer(Modifier.height(ObehyTheme.spacing.xxxl))

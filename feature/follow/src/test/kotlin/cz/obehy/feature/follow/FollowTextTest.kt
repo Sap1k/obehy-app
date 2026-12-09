@@ -58,85 +58,82 @@ class FollowTextTest {
     @Test
     fun `before leaving it says when to go and what to catch`() {
         val english = told("08:00:00")
-        assertEquals("Leave 09:10\nTram 22 from Náměstí Míru at 09:15, platform A", english.lines())
+        assertEquals("Walk to Náměstí Míru\nLeave 09:10", english.lines())
         assertEquals("09:10", english.chip)
         assertEquals(FollowSign.Moving(Mode.Walk), english.sign)
         assertEquals(
-            "Vyjděte v 9:10\nTramvaj 22 ze zastávky Náměstí Míru v 9:15, nástupiště A",
+            "Pěšky: Náměstí Míru\nVyjděte v 9:10",
             told("08:00:00", "-cs").lines(),
         )
     }
 
     @Test
-    fun `the steps ahead are the journey's timeline, and shorten as it goes`() {
-        assertEquals(
-            listOf(
-                "09:10 Walk 5 min",
-                "09:15 Tram 22 → Malostranská 09:34",
-                "09:34 Walk 2 min",
-                "09:36 Tram 18 → Lotyšská 09:45",
-                "09:45 Walk 11 min",
-            ),
-            told("08:00:00").steps,
-        )
-        assertEquals(
-            listOf("9:36 Tramvaj 18 → Lotyšská 9:45", "9:45 Pěšky 11 min"),
-            told("08:36:30", "-cs").steps,
-        )
+    fun `opened out it says the ride after the one it is about`() {
+        val then = "Then Tram 18 at 09:36"
+        assertEquals("Leave 09:10\nTram 22 at 09:15, platform A", told("08:00:00").opened)
+        assertEquals(then, told("08:16:00").next)
+        assertEquals("Potom: Tramvaj 18 v 9:36", told("08:16:00", "-cs").next)
+        // The last ride, the last walk and the end have none.
+        assertNull(told("08:35:00").next)
+        assertEquals("Arrive 09:56", told("08:50:00").opened)
+        assertEquals("Dejvická", told("09:00:00").opened)
     }
 
     @Test
-    fun `opened out before Android 16 it is what the title leads to, then the steps, a line each`() {
+    fun `the badge is the line to catch or ride, or how a long name starts`() {
+        fun badge(clock: String) = told(clock).ride?.badge
         assertEquals(
-            """
-            Tram 22 from Náměstí Míru at 09:15, platform A
-            09:10 Walk 5 min
-            09:15 Tram 22 → Malostranská 09:34
-            09:34 Walk 2 min
-            09:36 Tram 18 → Lotyšská 09:45
-            09:45 Walk 11 min
-            """.trimIndent(),
-            told("08:00:00").opened,
+            listOf("22", "22", "22", "18", "18"),
+            listOf("08:00", "08:12", "08:16", "08:34", "08:40").map {
+                badge("$it:00")
+            },
         )
-        // On the last walk there's one step left; at the end, only where one has arrived.
-        assertEquals("Arrive 09:56\n09:45 Walk 11 min", told("08:50:00").opened)
-        assertEquals("Dejvická", told("09:00:00").opened)
+        assertNull(told("08:50:00").ride)
+
+        fun named(name: String) = (JOURNEY.legs[1] as Leg.Transit).copy(mode = Mode.RegionalRail, name = name).badge
+        assertEquals("RJ 384", named("RJ 384"))
+        assertEquals("Os", named("Os 25647"))
+        assertNull(named("Regionalexpress"))
     }
 
     @Test
     fun `on the way to the first stop it names the stop and the ride`() {
         val english = told("08:12:00")
-        assertEquals("Walk to Náměstí Míru\nTram 22 at 09:15, platform A", english.lines())
+        assertEquals("Tram 22\nWalk to Náměstí Míru, platform A", english.lines())
         assertEquals("09:15", english.chip)
-        assertEquals("Pěšky: Náměstí Míru\nTramvaj 22 v 9:15, nástupiště A", told("08:12:00", "-cs").lines())
+        assertEquals("in 3 min", english.about)
+        assertEquals("Tramvaj 22\nPěšky: Náměstí Míru, nástupiště A", told("08:12:00", "-cs").lines())
     }
 
     @Test
     fun `on a ride it says where to get off, when, and in how many stops`() {
         val english = told("08:16:00")
-        assertEquals("Get off at Malostranská\nTram 22, arrives 09:34, in 10 stops", english.lines())
+        assertEquals("Malostranská\nGet off 09:34", english.lines())
         assertEquals("09:34", english.chip)
         assertEquals(FollowSign.Moving(Mode.Tram), english.sign)
-        assertEquals("Výstup: Malostranská\nTramvaj 22, příjezd 9:34, za 10 zastávek", told("08:16:00", "-cs").lines())
-        assertEquals("Výstup: Malostranská\nTramvaj 22, příjezd 9:34, za 3 zastávky", told("08:28:00", "-cs").lines())
+        assertEquals("Malostranská\nVýstup v 9:34", told("08:16:00", "-cs").lines())
+        assertEquals("in 10 stops", english.about)
+        assertEquals("za 3 zastávky", told("08:28:00", "-cs").about)
     }
 
     @Test
     fun `the last stop before getting off is the next stop`() {
-        assertEquals("Get off at Malostranská\nTram 22, arrives 09:34, next stop", told("08:31:00").lines())
-        assertEquals("Výstup: Malostranská\nTramvaj 22, příjezd 9:34, příští zastávka", told("08:31:00", "-cs").lines())
+        assertEquals("next stop", told("08:31:00").about)
+        assertEquals("příští zastávka", told("08:31:00", "-cs").about)
     }
 
     @Test
     fun `a change says how long there is and what to catch, on foot and at the stop alike`() {
         val walking = told("08:34:10")
-        assertEquals("Change at Malostranská: 2 min\nTram 18 at 09:36, platform B", walking.lines())
+        assertEquals("Tram 18\nMalostranská, platform B", walking.lines())
         assertEquals("09:36", walking.chip)
+        assertEquals("in 2 min", walking.about)
+        assertEquals("za 2 min", told("08:34:10", "-cs").about)
         assertEquals(FollowSign.Moving(Mode.Walk), walking.sign)
-        assertEquals("Přestup Malostranská: 2 min\nTramvaj 18 v 9:36, nástupiště B", told("08:34:10", "-cs").lines())
+        assertEquals("Tramvaj 18\nMalostranská, nástupiště B", told("08:34:10", "-cs").lines())
 
         val waiting = told("08:35:30", journey = JOURNEY.shortChange())
-        assertEquals("Change at Malostranská: 1 min\nTram 18 at 09:36, platform B", waiting.lines())
+        assertEquals("Tram 18\nMalostranská, platform B", waiting.lines())
         assertEquals(FollowSign.Waiting, waiting.sign)
     }
 
@@ -155,7 +152,6 @@ class FollowTextTest {
         val english = told("08:56:00")
         assertEquals("You've arrived\nDejvická", english.lines())
         assertEquals(FollowSign.Arrived, english.sign)
-        assertEquals(emptyList<String>(), english.steps)
         assertEquals("Jste v cíli\nDejvická", told("08:56:00", "-cs").lines())
         assertEquals("Lotyšská", told("09:30:00", destination = null).text)
     }
@@ -164,25 +160,29 @@ class FollowTextTest {
     fun `a journey that starts at the stop says the ride and where it leaves from`() {
         val fromStop = JOURNEY.copy(legs = JOURNEY.legs.drop(1))
         val english = told("08:00:00", journey = fromStop)
-        assertEquals("Tram 22 at 09:15\nFrom Náměstí Míru, platform A", english.lines())
+        assertEquals("Tram 22\nNáměstí Míru, platform A", english.lines())
         assertEquals(FollowSign.Waiting, english.sign)
         assertEquals(
-            "Tramvaj 22 v 9:15\nZe zastávky Náměstí Míru, nástupiště A",
+            "Tramvaj 22\nNáměstí Míru, nástupiště A",
             told("08:00:00", "-cs", fromStop).lines(),
         )
+        assertEquals("in 15 min", english.about)
+        assertEquals("09:15", told("07:10:00", journey = fromStop).about)
     }
 
     @Test
     fun `a delay is said in plain words, with the times expected now`() {
         val late = JOURNEY.delayed(index = 3, minutes = 4)
         assertEquals(
-            "Change at Malostranská: 6 min\nTram 18 at 09:40, platform B, 4 min late",
+            "Tram 18\nMalostranská, platform B",
             told("08:34:10", journey = late).lines(),
         )
         assertEquals(
-            "Výstup: Lotyšská\nTramvaj 18, příjezd 9:49, za 3 zastávky, zpoždění 4 min",
+            "Lotyšská\nVýstup v 9:49",
             told("08:42:00", "-cs", late).lines(),
         )
+        assertEquals("in 6 min, 4 min late", told("08:34:10", journey = late).about)
+        assertEquals("za 3 zastávky, zpoždění 4 min", told("08:42:00", "-cs", late).about)
     }
 
     @Test
@@ -190,8 +190,8 @@ class FollowTextTest {
         val late = JOURNEY.delayed(index = 1, minutes = 4)
         val english = told("08:20:00", journey = late)
         assertTrue(english.troubled)
-        assertEquals("Tram 18 leaves 4 min too soon\nGet off at Malostranská", english.lines())
-        assertEquals("Tramvaj 18 nestihnete o 4 min\nVýstup: Malostranská", told("08:20:00", "-cs", late).lines())
+        assertEquals("You’ll miss the change\nTram 18 leaves 4 min too soon", english.lines())
+        assertEquals("Přestup nestihnete\nTramvaj 18 odjíždí o 4 min dřív", told("08:20:00", "-cs", late).lines())
         assertFalse(told("08:20:00").troubled)
     }
 
@@ -210,6 +210,7 @@ class FollowTextTest {
                         }
                     },
             )
+        assertEquals("Malostranská, Get off 09:34", told("08:20:00", journey = cancelled).text)
         assertEquals("Tram 18 is cancelled", told("08:20:00", journey = cancelled).title)
         assertEquals("Tramvaj 18 nejede", told("08:20:00", "-cs", cancelled).title)
     }
@@ -243,7 +244,7 @@ class FollowTextTest {
                         if (it is Leg.Transit) it.copy(mode = Mode.Funicular, line = null, name = "LD") else it
                     },
             )
-        assertEquals("LD from Náměstí Míru at 09:15, platform A", told("08:00:00", journey = odd).text)
+        assertEquals("LD at 09:15, platform A", told("08:00:00", journey = odd).next)
     }
 
     @Test
@@ -264,12 +265,12 @@ class FollowTextTest {
                     },
             )
         assertEquals(
-            "Train RJ 384 from Náměstí Míru at 09:15, platform A",
-            told("08:00:00", journey = asTrain(Mode.LongDistanceRail)).text,
+            "Train RJ 384 at 09:15, platform A",
+            told("08:00:00", journey = asTrain(Mode.LongDistanceRail)).next,
         )
         assertEquals(
-            "Train RJ from Náměstí Míru at 09:15, platform A",
-            told("08:00:00", journey = asTrain(Mode.SuburbanRail)).text,
+            "Train RJ at 09:15, platform A",
+            told("08:00:00", journey = asTrain(Mode.SuburbanRail)).next,
         )
     }
 
@@ -328,22 +329,19 @@ class FollowTextTest {
         return FollowWords(
             leave = strings.getValue("follow_leave"),
             rideAt = strings.getValue("follow_ride_at"),
-            rideFromAt = strings.getValue("follow_ride_from_at"),
-            from = strings.getValue("follow_from"),
+            within = strings.getValue("follow_within"),
             platform = strings.getValue("follow_platform"),
             late = strings.getValue("follow_late"),
             walkTo = strings.getValue("follow_walk_to"),
             walkToEnd = strings.getValue("follow_walk_to_end"),
             arrive = strings.getValue("follow_arrive"),
             getOff = strings.getValue("follow_get_off"),
-            arrives = strings.getValue("follow_arrives"),
-            change = strings.getValue("follow_change"),
             arrived = strings.getValue("follow_arrived"),
             cancelled = strings.getValue("follow_cancelled"),
             missed = strings.getValue("follow_missed"),
+            missedBy = strings.getValue("follow_missed_by"),
             ride = strings.getValue("follow_ride"),
-            stepRide = strings.getValue("follow_step_ride"),
-            stepWalk = strings.getValue("follow_step_walk"),
+            then = strings.getValue("follow_then"),
             hours = strings.getValue("follow_hours"),
             minutes = strings.getValue("follow_minutes"),
             asOf = strings.getValue("follow_as_of"),

@@ -4,22 +4,28 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Build
 import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
-import androidx.core.graphics.toColorInt
 import cz.obehy.core.data.FollowedJourney
-import cz.obehy.core.model.JourneyBar
 import cz.obehy.core.model.JourneyMoment
 import cz.obehy.core.model.Leg
 import cz.obehy.core.model.Mode
 import cz.obehy.core.model.PlaceKind
-import cz.obehy.core.model.barAt
+import cz.obehy.core.model.RideProgress
 import cz.obehy.core.model.momentAt
+import cz.obehy.core.model.rideProgress
+import cz.obehy.core.ui.components.ownRouteColors
 import cz.obehy.core.ui.label
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Duration
@@ -28,7 +34,7 @@ import java.time.ZoneId
 import javax.inject.Inject
 import cz.obehy.core.ui.R as UiR
 
-/** Draws a followed journey as a notification: the words of [followContent] and its bar of time. */
+/** Draws a followed journey as a notification: the words of [followContent] beside a badge of its line. */
 internal class FollowNotifier
     @Inject
     constructor(
@@ -53,7 +59,8 @@ internal class FollowNotifier
 
         /**
          * [followed] as it stands at [now]: under way, or with the end of it once it's over. [asOf]
-         * is since when its times stand, when they couldn't be brought up to date.
+         * is since when its times stand, when they couldn't be brought up to date. On board it also has
+         * the ride's bar, on the Android that draws one.
          */
         fun notification(
             followed: FollowedJourney,
@@ -79,7 +86,8 @@ internal class FollowNotifier
                     .setColor(ContextCompat.getColor(context, UiR.color.notification_accent))
                     .setContentTitle(content.title)
                     .setContentText(content.text)
-                    .setSubText(content.note)
+                    .setSubText(listOfNotNull(content.about, content.note).joinToString(", ").ifEmpty { null })
+                    .setLargeIcon(badge(content))
                     .setContentIntent(JourneyFollower.openIntent(context))
                     .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
                     .setShowWhen(false)
@@ -93,56 +101,89 @@ internal class FollowNotifier
                 .setOngoing(true)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .addAction(0, context.getString(R.string.follow_stop), stopIntent())
-            val bar = legs.barAt(now)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
                 // A Live Update only once it matters now: Android asks that one isn't a plan for later.
                 val imminent = moment !is JourneyMoment.Ahead || Duration.between(now, moment.leaveAt) <= PROMOTED_AHEAD
-                builder
-                    .setStyle(progressStyle(bar, content.sign))
-                    .setShortCriticalText(content.chip)
-                    .setRequestPromotedOngoing(imminent)
-            } else {
-                // No bar before Android 16: the standard look drops the text line to make room for one,
-                // and what to do next says more than how far along the journey is.
-                builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.opened))
+                builder.setShortCriticalText(content.chip).setRequestPromotedOngoing(imminent)
+                val progress = legs.rideProgress(now)
+                if (progress != null) return builder.setStyle(progressStyle(progress, content)).build()
             }
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.opened))
             return builder.build()
         }
 
-        /** The journey's bar: each ride in its line's colour, a point at each change, the way of travel on it. */
+        /** The bar of the ride on board, in its line's colour, with the line's badge getting along it. */
         private fun progressStyle(
-            bar: JourneyBar,
-            sign: FollowSign,
-        ): NotificationCompat.ProgressStyle {
-            val onFoot = ContextCompat.getColor(context, UiR.color.notification_on_foot)
-            val style =
-                NotificationCompat
-                    .ProgressStyle()
-                    .setProgressSegments(
-                        bar.parts.map { part ->
-                            NotificationCompat.ProgressStyle
-                                .Segment(part.seconds)
-                                .setColor(part.ride?.let(::lineColor) ?: onFoot)
-                        },
-                    ).setProgressPoints(
-                        bar.changes.filter { it in 1 until bar.seconds }.map { at ->
-                            NotificationCompat.ProgressStyle.Point(at).setColor(onFoot)
-                        },
-                    ).setProgress(bar.done)
-                    .setProgressTrackerIcon(IconCompat.createWithResource(context, sign.icon))
-            return style
+            progress: RideProgress,
+            content: FollowContent,
+        ): NotificationCompat.ProgressStyle =
+            NotificationCompat
+                .ProgressStyle()
+                .addProgressSegment(
+                    NotificationCompat.ProgressStyle.Segment(progress.seconds).setColor(colors(content.ride).first),
+                ).setProgress(progress.done)
+                .setProgressTrackerIcon(IconCompat.createWithBitmap(tracker(content)))
+
+        /** The badge on the bar: a disc in the line's colour with the mode's icon, as the app's own timeline has it. */
+        private fun tracker(content: FollowContent): Bitmap {
+            val size = context.resources.getDimensionPixelSize(android.R.dimen.notification_large_icon_width)
+            val (fill, ink) = colors(content.ride)
+            val bitmap = createBitmap(size, size)
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            val icon = (size * TRACKER_ICON).toInt()
+            val edge = (size - icon) / 2
+            ContextCompat.getDrawable(context, content.sign.icon)?.mutate()?.let {
+                it.setTint(ink)
+                it.setBounds(edge, edge, edge + icon, edge + icon)
+                it.draw(canvas)
+            }
+            return bitmap
         }
 
-        /** Route colours are data: as the feed gives them, the brand's only where it gives none. */
-        private fun lineColor(ride: Leg.Transit): Int =
-            ride.color
-                ?.let {
-                    try {
-                        "#$it".toColorInt()
-                    } catch (_: IllegalArgumentException) {
-                        null
-                    }
-                } ?: ContextCompat.getColor(context, UiR.color.notification_accent)
+        /** Route colours are data: as the feed gives them, the brand's only where it gives none. The fill, and what's on it. */
+        private fun colors(ride: Leg.Transit?): Pair<Int, Int> =
+            ownRouteColors(ride?.color, ride?.textColor)?.let { it.container.toArgb() to it.content.toArgb() }
+                ?: (
+                    ContextCompat.getColor(context, UiR.color.notification_accent) to
+                        ContextCompat.getColor(context, UiR.color.notification_on_accent)
+                )
+
+        /**
+         * The picture beside the words: the line to catch or to ride, its mode's icon over its name in
+         * its colours, or with no line in sight what to do, in the brand's.
+         */
+        private fun badge(content: FollowContent): Bitmap {
+            val size = context.resources.getDimensionPixelSize(android.R.dimen.notification_large_icon_width)
+            val (fill, ink) = colors(content.ride)
+            val sign = content.ride?.let { FollowSign.Moving(it.mode) } ?: content.sign
+            val name = content.ride?.badge
+            val bitmap = createBitmap(size, size)
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
+            val round = size * BADGE_ROUND
+            canvas.drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), round, round, paint)
+            val icon = (size * if (name == null) BADGE_ICON_ALONE else BADGE_ICON).toInt()
+            val left = (size - icon) / 2
+            val top = if (name == null) left else (size * BADGE_ICON_TOP).toInt()
+            ContextCompat.getDrawable(context, sign.icon)?.mutate()?.let {
+                it.setTint(ink)
+                it.setBounds(left, top, left + icon, top + icon)
+                it.draw(canvas)
+            }
+            if (name != null) {
+                paint.color = ink
+                paint.textAlign = Paint.Align.CENTER
+                paint.typeface = Typeface.DEFAULT_BOLD
+                paint.textSize = size * BADGE_TEXT
+                val room = size * BADGE_TEXT_ROOM
+                val width = paint.measureText(name)
+                if (width > room) paint.textSize *= room / width
+                canvas.drawText(name, size / 2f, size * BADGE_BASELINE, paint)
+            }
+            return bitmap
+        }
 
         /** Shows [notification] without a service behind it; nothing when the user turned notifications off. */
         fun show(notification: Notification) {
@@ -168,22 +209,19 @@ internal class FollowNotifier
             return FollowWords(
                 leave = resources.getString(R.string.follow_leave),
                 rideAt = resources.getString(R.string.follow_ride_at),
-                rideFromAt = resources.getString(R.string.follow_ride_from_at),
-                from = resources.getString(R.string.follow_from),
+                within = resources.getString(R.string.follow_within),
                 platform = resources.getString(R.string.follow_platform),
                 late = resources.getString(R.string.follow_late),
                 walkTo = resources.getString(R.string.follow_walk_to),
                 walkToEnd = resources.getString(R.string.follow_walk_to_end),
                 arrive = resources.getString(R.string.follow_arrive),
                 getOff = resources.getString(R.string.follow_get_off),
-                arrives = resources.getString(R.string.follow_arrives),
-                change = resources.getString(R.string.follow_change),
                 arrived = resources.getString(R.string.follow_arrived),
                 cancelled = resources.getString(R.string.follow_cancelled),
                 missed = resources.getString(R.string.follow_missed),
+                missedBy = resources.getString(R.string.follow_missed_by),
                 ride = resources.getString(R.string.follow_ride),
-                stepRide = resources.getString(R.string.follow_step_ride),
-                stepWalk = resources.getString(R.string.follow_step_walk),
+                then = resources.getString(R.string.follow_then),
                 hours = resources.getString(R.string.follow_hours),
                 minutes = resources.getString(R.string.follow_minutes),
                 asOf = resources.getString(R.string.follow_as_of),
@@ -197,6 +235,16 @@ internal class FollowNotifier
         companion object {
             const val ID = 4201
             const val CHANNEL = "follow"
+
+            // The badge's parts, as shares of its side.
+            private const val TRACKER_ICON = 0.66f
+            private const val BADGE_ROUND = 0.22f
+            private const val BADGE_ICON_ALONE = 0.6f
+            private const val BADGE_ICON = 0.4f
+            private const val BADGE_ICON_TOP = 0.1f
+            private const val BADGE_TEXT = 0.38f
+            private const val BADGE_TEXT_ROOM = 0.84f
+            private const val BADGE_BASELINE = 0.86f
 
             /** How long "You've arrived" stays. */
             private val ARRIVED_SHOWN: Duration = Duration.ofMinutes(3)

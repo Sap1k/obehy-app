@@ -7,26 +7,23 @@
     <!-- A followed journey, said as it goes. -->
     <string name="follow_leave">Leave %s</string>
     <string name="follow_ride_at">%1$s at %2$s</string>
-    <string name="follow_ride_from_at">%1$s from %2$s at %3$s</string>
-    <string name="follow_from">From %s</string>
+    <string name="follow_within">in %s</string>
     <string name="follow_platform">platform %s</string>
     <string name="follow_late">%d min late</string>
     <string name="follow_walk_to">Walk to %s</string>
     <string name="follow_walk_to_end">Walk to your destination</string>
     <string name="follow_arrive">Arrive %s</string>
-    <string name="follow_get_off">Get off at %s</string>
-    <string name="follow_arrives">arrives %s</string>
+    <string name="follow_get_off">Get off %s</string>
     <plurals name="follow_in_stops">
         <item quantity="one">next stop</item>
         <item quantity="other">in %d stops</item>
     </plurals>
-    <string name="follow_change">Change at %1$s: %2$s</string>
     <string name="follow_arrived">You\'ve arrived</string>
     <string name="follow_cancelled">%s is cancelled</string>
-    <string name="follow_missed">%1$s leaves %2$s too soon</string>
+    <string name="follow_missed">You’ll miss the change</string>
+    <string name="follow_missed_by">%1$s leaves %2$s too soon</string>
     <string name="follow_ride">%1$s %2$s</string>
-    <string name="follow_step_ride">%1$s %2$s → %3$s %4$s</string>
-    <string name="follow_step_walk">%1$s Walk %2$s</string>
+    <string name="follow_then">Then %s</string>
     <string name="follow_hours">%1$d h %2$d min</string>
     <string name="follow_minutes">%d min</string>
     <!-- The times couldn't be brought up to date since then. -->
