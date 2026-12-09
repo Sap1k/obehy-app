@@ -288,7 +288,7 @@ internal fun VehicleSheet(
         Facts(selection, detail, estimated)
         when {
             detail != null -> {
-                Trip(detail, selection, state.historyVariant, actions::loadHistory, sheetPeek)
+                Trip(detail, selection, actions::loadHistory, sheetPeek)
             }
 
             selection.failed -> {
@@ -408,7 +408,6 @@ private fun Note(
 private fun Trip(
     trip: TripDetail,
     selection: Selection,
-    historyVariant: String,
     onHistory: () -> Unit,
     sheetPeek: SheetPeek,
     modifier: Modifier = Modifier,
@@ -433,7 +432,7 @@ private fun Trip(
         }
         // Only Oběhy keeps a history, and only of the trips it knows.
         if (info != null) {
-            DelayHistorySection(selection.history, historyVariant, onReach = onHistory, onRetry = onHistory)
+            DelayHistorySection(selection.history, onReach = onHistory, onRetry = onHistory)
         }
         if (info?.notes?.isEmpty == false) NotesSection(info.notes)
         if (info?.connections?.isNotEmpty() == true) ConnectionsSection(info.connections)

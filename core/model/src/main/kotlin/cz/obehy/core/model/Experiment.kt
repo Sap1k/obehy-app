@@ -8,12 +8,6 @@ package cz.obehy.core.model
 enum class Experiment(
     val variants: List<String>,
 ) {
-    /** Swapping one ride of a journey for an earlier or later one by swiping it. */
-    AlternativesSwipe(listOf("A", "B", "C")),
-
-    /** How a trip's past delays are drawn. */
-    DelayHistory(listOf("A", "B", "C")),
-
-    /** The picture a journey is shared as. */
-    ShareCard(listOf("A", "B", "C")),
+    /** The notification that follows a journey, on board: A says the next step, B has the ride's timeline too. */
+    FollowNotification(listOf("A", "B")),
 }

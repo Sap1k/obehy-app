@@ -8,8 +8,10 @@ import cz.obehy.core.model.Leg
 import cz.obehy.core.model.RideSwap
 import cz.obehy.core.model.SearchOptions
 import cz.obehy.core.model.boardings
+import cz.obehy.core.model.changedOnto
 import cz.obehy.core.model.earlierSearch
 import cz.obehy.core.model.goingOnWith
+import cz.obehy.core.model.keepsWayTo
 import cz.obehy.core.model.laterSearch
 import cz.obehy.core.model.reachedBy
 import cz.obehy.core.model.withAlternative
@@ -55,8 +57,9 @@ data class RideNeighbours(
  * RIGHT the next EARLIER one to the stop where it's left (the rides lie side by side in the order
  * they run). Where the neighbours come from, and what happens to the rest of the journey, is told in
  * `RideSwap.kt` of `core:model`: MOTIS's own alternatives for the leg when it has them, which leave
- * the rest as it is; otherwise a MOTIS search on from the stop (later) or up to it (earlier), so the
- * changes after a later ride, or before an earlier one, are planned again rather than hoped for.
+ * the rest as it is; otherwise a MOTIS search on from the stop, so the changes after it are planned
+ * again rather than hoped for. The rides before the one swapped are how you got there: no swap,
+ * whatever it came from, changes them. Only the first ride can be reached another way.
  *
  * Every neighbour is worked out ahead with the journey it leads to, as soon as a journey opens, so
  * a swipe shows the ride it would bring and the swap itself is instant. The journey swiped away from
@@ -177,11 +180,20 @@ internal class RideSwapper(
         later: Boolean,
         side: SwapSide,
     ): SwapSide {
-        val step = trail.lastOrNull()?.takeIf { it.to.key == journey.key && it.at == index && it.later == later }
+        val step =
+            trail.lastOrNull()?.takeIf {
+                it.to.key == journey.key && it.at == index && it.later == later && journey.leaves(index, it.back)
+            }
         step ?: return side
         val further = (side as? SwapSide.Found)?.options.orEmpty().filter { it.ride.tripId != step.back.ride.tripId }
         return SwapSide.Found(listOf(step.back) + further)
     }
+
+    /** [keepsWayTo], which the first ride is free of. */
+    private fun Itinerary.leaves(
+        index: Int,
+        swap: RideSwap,
+    ): Boolean = !changedOnto(index) || keepsWayTo(index, swap)
 
     private fun put(
         journey: Itinerary,
@@ -201,8 +213,8 @@ internal class RideSwapper(
     /**
      * One side of the ride at [index]: MOTIS's [own] alternatives for it that lie on this side, in
      * its order, or else the answers to a search for the journey with a later, or earlier, ride there.
-     * Only what really is another ride on that side counts as a neighbour, and an earlier one only
-     * while its journey can still be set off on: MOTIS, asked to be somewhere by a time not far off,
+     * Only what really is another ride on that side counts as a neighbour, one that hasn't left and
+     * keeps the rides before it, and an earlier one only while its journey can still be set off on: MOTIS, asked to be somewhere by a time not far off,
      * will happily answer with a journey that left an hour ago.
      */
     private suspend fun side(
@@ -215,18 +227,22 @@ internal class RideSwapper(
         val ride = journey.legs[index] as Leg.Transit
 
         // A journey already under way is held to its own start instead: nothing before that either.
-        val earliest = minOf(now(), journey.start.expected)
+        val now = now()
+        val earliest = minOf(now, journey.start.expected)
 
         fun List<RideSwap>.onThisSide() =
             filter {
                 it.ride.tripId != ride.tripId &&
                     (it.ride.start.scheduled >= ride.start.scheduled) == later &&
+                    it.ride.start.expected >= now &&
+                    journey.leaves(index, it) &&
                     (later || it.journey.start.expected >= earliest)
             }
         val offered = own.mapNotNull { journey.withAlternative(index, it) }.onThisSide()
         if (offered.isNotEmpty()) return SwapSide.Found(offered)
 
-        val search = (if (later) journey.laterSearch(index) else journey.earlierSearch(index)) ?: return SwapSide.None
+        val search =
+            (if (later) journey.laterSearch(index, now) else journey.earlierSearch(index, now)) ?: return SwapSide.None
         val asked = state.value.query
         // A stop in between asked for may be behind a search from halfway, or beyond one to halfway.
         val whole = search.from == null && search.to == null
@@ -243,11 +259,12 @@ internal class RideSwapper(
             pages[query]
                 ?: journeys.search(query, options).getOrNull()?.also { pages[query] = it }
                 ?: return SwapSide.Failed
+        val onward = later || journey.changedOnto(index)
         // MOTIS lists journeys as they leave: the ones nearest in time are last when looking back.
         val answers = if (later) page.itineraries else page.itineraries.asReversed()
         val found =
             answers
-                .mapNotNull { if (later) journey.goingOnWith(index, it) else journey.reachedBy(index, it) }
+                .mapNotNull { if (onward) journey.goingOnWith(index, it) else journey.reachedBy(index, it) }
                 .onThisSide()
                 .distinctBy { it.ride.tripId ?: it.ride.start }
         return if (found.isEmpty()) SwapSide.None else SwapSide.Found(found)

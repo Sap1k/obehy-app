@@ -14,13 +14,15 @@ import java.time.Instant
  *    [withAlternative] puts one in, as the web app does.
  * 2. Where a swap can't leave the rest alone, a new search, with the part of the journey that still
  *    holds kept:
- *    - a LATER ride ([laterSearch], [goingOnWith]): everything up to the stop where the ride is
- *      boarded stays, and MOTIS plans on from that stop, leaving after the ride does. The changes
- *      after it are MOTIS's own again, so a later ride never leaves a change that can't be made;
- *    - an EARLIER ride ([earlierSearch], [reachedBy]): everything from the stop where the ride is
- *      left stays, and MOTIS plans the way there, arriving before the ride does.
- *    With no ride on the kept side there is nothing to keep, and the search is the whole journey a
- *    little later or earlier: a plain MOTIS itinerary.
+ *    - a ride changed ONTO ([laterSearch], [earlierSearch], [goingOnWith]): everything up to the stop
+ *      where it's boarded stays, as that's how you got there, and MOTIS plans on from that stop:
+ *      leaving after the ride does for a later one, as soon as you're there for an earlier one. The
+ *      changes after it are MOTIS's own again, so no swap leaves a change that can't be made;
+ *    - the FIRST ride, earlier ([earlierSearch], [reachedBy]): everything from the stop where the ride
+ *      is left stays, and MOTIS plans the way there, arriving before the ride does. With no ride
+ *      after it, or for a later one, there is nothing to keep, and the search is the whole journey a
+ *      little earlier or later: a plain MOTIS itinerary.
+ *    Nothing is asked for before now: what has left already is no alternative.
  *
  * The kept part and the planned part meet at a stop, where the wait only ever gets longer than the
  * one MOTIS planned, so every journey made here could be ridden. Nothing is ever picked apart or
@@ -88,16 +90,42 @@ fun Itinerary.withAlternative(
 /**
  * The search for what to ride later than the ride boarded at [index]: on from its stop after it
  * has left, or with no ride before it, the whole journey setting off later. Null when [index]
- * isn't a ride, or its stop can't be searched from.
+ * isn't a ride, or its stop can't be searched from. Never before [now].
  */
-fun Itinerary.laterSearch(index: Int): SwapSearch? {
+fun Itinerary.laterSearch(
+    index: Int,
+    now: Instant,
+): SwapSearch? {
     val ride = legs.getOrNull(index) as? Leg.Transit ?: return null
-    return if (legs.take(index).riding()) {
-        ride.from.toPlace()?.let { SwapSearch(it, null, ride.start.expected + STEP, arriveBy = false) }
+    return if (changedOnto(index)) {
+        ride.from.toPlace()?.let {
+            SwapSearch(it, null, maxOf(ride.start.expected + STEP, now), arriveBy = false)
+        }
     } else {
-        SwapSearch(null, null, start.expected + STEP, arriveBy = false)
+        SwapSearch(null, null, maxOf(start.expected + STEP, now), arriveBy = false)
     }
 }
+
+/** Whether there's a ride before the leg at [index]: one that a swap there mustn't touch. */
+fun Itinerary.changedOnto(index: Int): Boolean = legs.take(index).riding()
+
+/** Whether [swap], of the ride at [index], leaves the rides before it as they are. */
+fun Itinerary.keepsWayTo(
+    index: Int,
+    swap: RideSwap,
+): Boolean =
+    legs.take(index).trips() ==
+        swap.journey.legs
+            .take(swap.index)
+            .trips()
+
+/** When the stop of the ride at [index] is reached from the ride before it: MOTIS may have the wait there before the walk. */
+private fun List<Leg>.reached(index: Int): Instant {
+    val before = take(index).indexOfLast { it is Leg.Transit }
+    return subList(before + 1, index).fold(get(before).end.expected) { at, walk -> at + walk.duration }
+}
+
+private fun List<Leg>.trips(): List<String?> = filterIsInstance<Leg.Transit>().map { it.tripId }
 
 /** This journey up to where the ride at [index] is boarded, going [onward] from there: an answer to [laterSearch]. */
 fun Itinerary.goingOnWith(
@@ -111,11 +139,21 @@ fun Itinerary.goingOnWith(
 }
 
 /**
- * The search for what to ride earlier than the ride boarded at [index]: to the stop where it's
- * left, there before it is, or with no ride after it, the whole journey getting there earlier.
+ * The search for what to ride earlier than the ride boarded at [index]. Onto a ride changed onto,
+ * that's on from its stop as soon as you're there, or [now] if that has been; null when that's no
+ * earlier. For the first ride it's to the stop where it's left, there before it is, or with no ride
+ * after it, the whole journey getting there earlier.
  */
-fun Itinerary.earlierSearch(index: Int): SwapSearch? {
-    if (legs.getOrNull(index) !is Leg.Transit) return null
+fun Itinerary.earlierSearch(
+    index: Int,
+    now: Instant,
+): SwapSearch? {
+    val boarded = legs.getOrNull(index) as? Leg.Transit ?: return null
+    if (changedOnto(index)) {
+        val there = maxOf(legs.reached(index), now)
+        if (there >= boarded.start.expected) return null
+        return boarded.from.toPlace()?.let { SwapSearch(it, null, there, arriveBy = false) }
+    }
     val last = legs.alighting(index)
     val ride = legs[last]
     return if (legs.drop(last + 1).riding()) {

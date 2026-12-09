@@ -26,11 +26,6 @@
     <string name="history_arrival_delays">Zpoždění příjezdu, minuty</string>
     <string name="history_day_spoken">%1$s, %2$s</string>
     <string name="history_by_stop">Po zastávkách</string>
-    <string name="history_day_by_day">Den po dni</string>
     <string name="history_on_time">Včas</string>
     <string name="history_usually">Obvykle</string>
-    <string name="history_stop_spoken">%1$s, obvykle %2$s</string>
-    <string name="history_bar_legend">Obvyklé zpoždění; světlejší část pokrývá 9 jízd z 10.</string>
-    <string name="history_profile_legend">Obvyklé zpoždění po trase v minutách; pás pokrývá 9 jízd z 10.</string>
-    <string name="history_latest_at">Nejvíc: %1$s</string>
 </resources>

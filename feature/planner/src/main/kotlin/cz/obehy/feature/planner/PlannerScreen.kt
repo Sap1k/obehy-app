@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -254,7 +255,6 @@ internal fun PlannerScreen(
                     onReplan = { onAction(PlannerAction.Replan) },
                     swaps =
                         RideSwaps(
-                            state.swapStyle,
                             state.neighbours,
                             onSwap = { index, swap -> onAction(PlannerAction.SwapRide(index, swap)) },
                             onRetry = { onAction(PlannerAction.RetrySwaps) },
@@ -273,7 +273,7 @@ internal fun PlannerScreen(
                 )
             }
             val open = state.open
-            if (sharing && open != null) ShareJourney(open, state.query, saved.shareCard) { sharing = false }
+            if (sharing && open != null) ShareJourney(open, state.query) { sharing = false }
             // Beside the journey on a wide screen; on a narrow one, the journey's own screen shows them.
             state.alternatives?.let { alternatives ->
                 AlternativesSheet(
@@ -638,24 +638,32 @@ private fun DetailPane(
         return
     }
     val scroll = rememberScrollState()
-    Column(
-        modifier.fillMaxSize().verticalScroll(scroll),
-        verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.m),
-    ) {
-        RouteMap(open.itinerary.legs, Modifier.fillMaxWidth().height(ObehyTheme.sizes.heroMap), interactive = true)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            JourneySummary(open, Modifier.weight(1f))
-            actions(open)
+    Box(modifier) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.m),
+        ) {
+            RouteMap(open.itinerary.legs, Modifier.fillMaxWidth().height(ObehyTheme.sizes.heroMap), interactive = true)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                JourneySummary(open, Modifier.weight(1f))
+                actions(open)
+            }
+            JourneyBanner(open.itinerary, query.to?.label(), onReplan)
+            ItineraryTimeline(
+                open.itinerary,
+                query.from?.label(),
+                query.to?.label(),
+                onOpenTrip,
+                swaps = swaps,
+                scroll = scroll,
+            )
+            // Room to scroll the end of the journey clear of the chip over it.
+            Spacer(Modifier.height(ObehyTheme.spacing.xxxl))
         }
-        JourneyBanner(open.itinerary, query.to?.label(), onReplan)
-        OriginalJourneyChip(open.original != null, onRestore)
-        ItineraryTimeline(
-            open.itinerary,
-            query.from?.label(),
-            query.to?.label(),
-            onOpenTrip,
-            swaps = swaps,
-            scroll = scroll,
+        OriginalJourneyChip(
+            open.original != null,
+            onRestore,
+            Modifier.align(Alignment.BottomCenter).padding(ObehyTheme.spacing.m),
         )
     }
 }

@@ -13,7 +13,6 @@ import cz.obehy.core.data.SessionStore
 import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.data.TripRepository
 import cz.obehy.core.data.tripRequest
-import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.InstantSerializer
 import cz.obehy.core.model.Itinerary
 import cz.obehy.core.model.JourneyPage
@@ -183,8 +182,6 @@ data class PlannerState(
     val alternatives: Alternatives? = null,
     /** What each ride of the [open] journey could be swapped for, by where the ride is among its legs. */
     val neighbours: Map<Int, RideNeighbours> = emptyMap(),
-    /** How swapping a ride is offered: the variant of [Experiment.AlternativesSwipe]. */
-    val swapStyle: String = Experiment.AlternativesSwipe.variants.first(),
     /** The app was killed and is reading back where the user was: nothing to show or act on yet. */
     val restoring: Boolean = false,
 ) {
@@ -346,9 +343,8 @@ class PlannerViewModel
                 local,
                 settings.searchOptions,
                 suggestions,
-                settings.settings.map { it.variant(Experiment.AlternativesSwipe) }.distinctUntilChanged(),
-            ) { state, options, suggested, swapStyle ->
-                state.copy(options = options, suggestions = suggested, swapStyle = swapStyle)
+            ) { state, options, suggested ->
+                state.copy(options = options, suggestions = suggested)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlannerState(restoring = returning))
 
         init {

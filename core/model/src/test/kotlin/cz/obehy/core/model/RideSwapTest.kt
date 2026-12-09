@@ -113,7 +113,7 @@ class RideSwapTest {
 
     @Test
     fun `later than the first ride is the whole journey later, and its answer is the journey`() {
-        assertEquals(SwapSearch(null, null, at.plusSeconds(60), arriveBy = false), journey.laterSearch(1))
+        assertEquals(SwapSearch(null, null, at.plusSeconds(60), arriveBy = false), journey.laterSearch(1, at))
 
         val onward = Itinerary(listOf(walk("A", "B", 3, 8), ride("9", "B", "F", 8, 30)), 0, "new")
         val swap = journey.goingOnWith(1, onward)!!
@@ -125,7 +125,7 @@ class RideSwapTest {
 
     @Test
     fun `later than a ride changed onto goes on from its stop once it has left, keeping the way there`() {
-        val search = journey.laterSearch(4)!!
+        val search = journey.laterSearch(4, at)!!
         assertEquals("id-E", search.from?.id)
         assertEquals(PlaceKind.Stop, search.from?.kind)
         assertNull(search.to)
@@ -143,7 +143,7 @@ class RideSwapTest {
     @Test
     fun `earlier than a ride changed from is the way to where it's left, there before it, keeping the rest`() {
         // Ride 1 is left at D, where it gets as ride 2.
-        val search = journey.earlierSearch(1)!!
+        val search = journey.earlierSearch(1, at)!!
         assertEquals("id-D", search.to?.id)
         assertNull(search.from)
         assertEquals(at.plusSeconds(19 * 60), search.time)
@@ -160,10 +160,41 @@ class RideSwapTest {
     }
 
     @Test
-    fun `earlier than the last ride is the whole journey arriving earlier`() {
-        assertEquals(SwapSearch(null, null, at.plusSeconds(44 * 60), arriveBy = true), journey.earlierSearch(4))
-        val before = Itinerary(listOf(ride("9", "A", "G", 0, 30)), 0, "new")
-        assertEquals(before, journey.reachedBy(4, before)!!.journey)
+    fun `earlier than a ride changed onto goes on from its stop as soon as you're there, keeping the way there`() {
+        val search = journey.earlierSearch(4, at)!!
+        assertEquals("id-E", search.from?.id)
+        assertNull(search.to)
+        assertEquals(at.plusSeconds(23 * 60), search.time)
+        assertEquals(false, search.arriveBy)
+        // However MOTIS has it, the wait is there to be used.
+        val waitFirst = journey.copy(legs = journey.legs.toMutableList().also { it[3] = walk("D", "E", 27, 30) })
+        assertEquals(search.time, waitFirst.earlierSearch(4, at)!!.time)
+        // Standing at the stop already: only what's still to come. Once it has left, there's nothing earlier.
+        assertEquals(at.plusSeconds(26 * 60), journey.earlierSearch(4, at.plusSeconds(26 * 60))!!.time)
+        assertNull(journey.earlierSearch(4, at.plusSeconds(30 * 60)))
+    }
+
+    @Test
+    fun `earlier than an only ride is the whole journey arriving earlier`() {
+        val only = Itinerary(listOf(walk("A", "B", 0, 5), ride("1", "B", "C", 5, 45)), 0)
+        assertEquals(SwapSearch(null, null, at.plusSeconds(44 * 60), arriveBy = true), only.earlierSearch(1, at))
+        val before = Itinerary(listOf(ride("9", "A", "C", 0, 30)), 0, "new")
+        assertEquals(before, only.reachedBy(1, before)!!.journey)
+    }
+
+    @Test
+    fun `a missed ride is looked past from now on, not from when it left`() {
+        val now = at.plusSeconds(50 * 60)
+        assertEquals(now, journey.laterSearch(4, now)!!.time)
+        assertEquals(now, journey.laterSearch(1, now)!!.time)
+    }
+
+    @Test
+    fun `a swap keeps the way to it only with the same rides before it`() {
+        val onward = Itinerary(listOf(ride("9", "E", "G", 35, 50)), 0, "new")
+        assertEquals(true, journey.keepsWayTo(4, journey.goingOnWith(4, onward)!!))
+        val another = Itinerary(listOf(ride("8", "A", "E", 0, 20), ride("9", "E", "G", 35, 50)), 1)
+        assertEquals(false, journey.keepsWayTo(4, RideSwap(another, 1)))
     }
 
     @Test

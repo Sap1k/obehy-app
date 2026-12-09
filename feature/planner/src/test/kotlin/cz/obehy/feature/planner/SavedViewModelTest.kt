@@ -8,7 +8,6 @@ import cz.obehy.core.data.PinnedRouteStore
 import cz.obehy.core.data.SavedJourneyRepository
 import cz.obehy.core.data.SavedJourneyStore
 import cz.obehy.core.data.SettingsRepository
-import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.Itinerary
 import cz.obehy.core.model.JourneyQuery
 import cz.obehy.core.model.Leg
@@ -64,7 +63,6 @@ class SavedViewModelTest {
             SavedViewModel(
                 SavedJourneyRepository(journeyStore, settings),
                 PinnedRouteRepository(MemoryRoutes(), settings),
-                settings,
             )
         viewModel.now = { clock }
         backgroundScope.launch(dispatcher) { viewModel.state.collect {} }
@@ -190,18 +188,6 @@ class SavedViewModelTest {
                 vm.state.value.pinned
                     .isEmpty(),
             )
-        }
-
-    @Test
-    fun `the picture's variant is the one picked in the settings`() =
-        runTest(dispatcher) {
-            val vm = viewModel()
-            advanceUntilIdle()
-            assertEquals("A", vm.state.value.shareCard)
-
-            settings.setVariant(Experiment.ShareCard, "B")
-            advanceUntilIdle()
-            assertEquals("B", vm.state.value.shareCard)
         }
 
     private fun journey(

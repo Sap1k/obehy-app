@@ -1,10 +1,14 @@
 package cz.obehy.feature.planner
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -116,14 +120,13 @@ internal fun ItineraryDestination(
         onFollow = following.onToggle,
         swaps =
             RideSwaps(
-                state.swapStyle,
                 state.neighbours,
                 onSwap = { index, swap -> viewModel.act(PlannerAction.SwapRide(index, swap)) },
                 onRetry = { viewModel.act(PlannerAction.RetrySwaps) },
             ),
         onRestore = { viewModel.act(PlannerAction.RestoreOriginal) },
     )
-    if (sharing) ShareJourney(open, state.query, kept.shareCard) { sharing = false }
+    if (sharing) ShareJourney(open, state.query) { sharing = false }
     state.alternatives?.let { alternatives ->
         AlternativesSheet(
             alternatives,
@@ -215,42 +218,53 @@ internal fun ItineraryScreen(
     val title = stringResource(R.string.times, itinerary.start.expected.clock(), itinerary.end.expected.clock())
     val scroll = rememberScrollState()
     SharedBounds(open.morphKey, modifier, holdOnExit = covered) {
-        ObehyHeroScreen(
-            title = title,
-            onBack = onBack,
-            hero = { shrunk ->
-                SharedBounds(mapKey(open), Modifier.fillMaxSize()) {
-                    RouteMap(
-                        itinerary.legs,
-                        Modifier.fillMaxSize(),
-                        around = view.around,
-                        vehicles = view.vehicles,
-                        framing = view.framing,
-                        shrunk = shrunk,
-                        focus = HeroFocus.Leave,
-                    )
-                }
-            },
-            onHeroClick = onMap,
-            refreshing = open.refreshing,
-            onRefresh = onRefresh,
-            scroll = scroll,
-            actions = {
-                if (view.focused) WholeJourneyButton(view.framing == MapFraming.Whole, onWhole)
-                JourneyActions(saved, onSave, onShare, following = following, onFollow = onFollow)
-            },
-            header = {
-                JourneyHeader(open, title, query.to?.label(), onReplan)
-                OriginalJourneyChip(open.original != null, onRestore)
-            },
-        ) {
-            ItineraryTimeline(
-                itinerary,
-                query.from?.label(),
-                query.to?.label(),
-                onOpenTrip,
-                swaps = swaps,
+        Box {
+            ObehyHeroScreen(
+                title = title,
+                onBack = onBack,
+                hero = { shrunk ->
+                    SharedBounds(mapKey(open), Modifier.fillMaxSize()) {
+                        RouteMap(
+                            itinerary.legs,
+                            Modifier.fillMaxSize(),
+                            around = view.around,
+                            vehicles = view.vehicles,
+                            framing = view.framing,
+                            shrunk = shrunk,
+                            focus = HeroFocus.Leave,
+                        )
+                    }
+                },
+                onHeroClick = onMap,
+                refreshing = open.refreshing,
+                onRefresh = onRefresh,
                 scroll = scroll,
+                actions = {
+                    if (view.focused) WholeJourneyButton(view.framing == MapFraming.Whole, onWhole)
+                    JourneyActions(saved, onSave, onShare, following = following, onFollow = onFollow)
+                },
+                header = {
+                    JourneyHeader(open, title, query.to?.label(), onReplan)
+                },
+            ) {
+                ItineraryTimeline(
+                    itinerary,
+                    query.from?.label(),
+                    query.to?.label(),
+                    onOpenTrip,
+                    swaps = swaps,
+                    scroll = scroll,
+                )
+                // Room to scroll the end of the journey clear of the chip over it.
+                Spacer(Modifier.height(ObehyTheme.spacing.xxxl))
+            }
+            OriginalJourneyChip(
+                open.original != null,
+                onRestore,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(ObehyTheme.spacing.m),
             )
         }
     }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +43,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
@@ -140,13 +144,19 @@ internal fun ItineraryTimeline(
     val walk = walkStroke()
     val legs = itinerary.legs
     // Wide enough for every time, and for how long each ride and walk takes, which go under them.
-    val width = maxOf(rememberTimeColumnWidth(legs.flatMap { it.times() }), rememberDurationWidth(legs))
+    val needed = maxOf(rememberTimeColumnWidth(legs.flatMap { it.times() }), rememberDurationWidth(legs))
+    // Never narrower than it was: swapping a late ride for one on time mustn't move everything sideways.
+    val widest = remember(LocalDensity.current) { mutableStateOf(0.dp) }
+    val width = maxOf(needed, widest.value)
+    SideEffect { widest.value = width }
     val clock = rememberSmoothNow()
     val now = remember(clock) { { clock.value } }
     val checkedAt = rememberNow(PROGRESS_EVERY_MS)
     val trouble by remember(itinerary) { derivedStateOf { itinerary.troubleAt(checkedAt.value) } }
-    var unfolded by rememberSaveable(itinerary.key) { mutableStateOf(listOf<Int>()) }
-    val spans = remember(legs, unfolded) { legs.timelineSpans(unfolded.toSet()) }
+    // By trip: a swap leaves the other rides' stops as they are.
+    var unfolded by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val spans =
+        remember(legs, unfolded) { legs.timelineSpans(legs.indices.filter { legs.foldKey(it) in unfolded }.toSet()) }
     val anchor = remember { SwapAnchor() }
     // Long enough for the rows above a swapped ride, and the header over them, to settle.
     LaunchedEffect(itinerary.key) {
@@ -217,7 +227,8 @@ internal fun ItineraryTimeline(
                             progress = progress(riding),
                         )
                     }
-                    val open = index in unfolded
+                    val fold = legs.foldKey(index)
+                    val open = fold in unfolded
                     val card = progress(riding)
                     val stops = List(if (open) leg.intermediateStops.size else 0) { progress(riding) }
                     RideRow(
@@ -228,13 +239,11 @@ internal fun ItineraryTimeline(
                         card,
                         stops,
                         onOpenTrip,
-                        onToggle = { unfolded = if (open) unfolded - index else unfolded + index },
+                        onToggle = { unfolded = if (open) unfolded - fold else unfolded + fold },
+                        steady = swaps != null && !leg.staySeated,
                         swap = { card ->
                             SwappableRide(
-                                leg,
-                                itinerary.key,
                                 swaps?.neighbours?.get(index),
-                                swaps?.style.orEmpty(),
                                 onSwap = {
                                     anchor.hold(index, it.index, itinerary.key)
                                     swaps?.onSwap?.invoke(index, it)
@@ -273,6 +282,9 @@ internal fun ItineraryTimeline(
         }
     }
 }
+
+/** What tells the ride at [index] from any other for folding its stops. */
+private fun List<Leg>.foldKey(index: Int): String = (get(index) as? Leg.Transit)?.tripId ?: index.toString()
 
 /** How long a swapped ride is held where it was while the journey around it changes. */
 private const val ANCHOR_MS = 700L
@@ -697,6 +709,7 @@ private fun RideRow(
     onOpenTrip: (Leg.Transit) -> Unit,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    steady: Boolean = false,
     swap: @Composable (card: @Composable (Modifier) -> Unit) -> Unit = { it(Modifier) },
 ) {
     val motion = MaterialTheme.motionScheme
@@ -714,7 +727,7 @@ private fun RideRow(
         ) {
             swap { actions ->
                 SharedBounds(ride.tripId?.let(::rideMorphKey) ?: "ride", inPlace = true) {
-                    RideCard(ride, open, onOpenTrip, onToggle, actions)
+                    RideCard(ride, open, onOpenTrip, onToggle, actions, steady)
                 }
             }
         }
@@ -741,7 +754,10 @@ private fun RideRow(
     }
 }
 
-/** A ride: its line up top with the way to fold out its stops beside it, and where it's heading. */
+/**
+ * A ride: its line up top, where it's heading, and the way to fold out its stops. A [steady] one is
+ * as tall whichever ride it is, so that swapping it for another moves nothing under it.
+ */
 @Composable
 private fun RideCard(
     ride: Leg.Transit,
@@ -749,6 +765,7 @@ private fun RideCard(
     onOpenTrip: (Leg.Transit) -> Unit,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    steady: Boolean = false,
 ) {
     val details = stringResource(R.string.open_trip)
     val press = remember { MutableInteractionSource() }
@@ -774,7 +791,7 @@ private fun RideCard(
                 end = ObehyTheme.spacing.m,
                 top = ObehyTheme.spacing.s,
                 // The button's tap target already leaves room under it.
-                bottom = if (stops > 0) 0.dp else ObehyTheme.spacing.s,
+                bottom = if (stops > 0 || steady) 0.dp else ObehyTheme.spacing.s,
             ),
             verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
         ) {
@@ -794,8 +811,27 @@ private fun RideCard(
                 )
             }
             // On its own line, so a long train name can never squeeze it.
-            ride.headsign?.let { Headsign(it) }
-            if (stops > 0) StopsToggle(stops, open, onToggle)
+            val headsign = ride.headsign
+            if (headsign != null) {
+                Headsign(headsign, maxLines = if (steady) 1 else Int.MAX_VALUE)
+            } else if (steady) {
+                Box(Modifier.alpha(0f).clearAndSetSemantics {}) { Headsign("") }
+            }
+            if (stops > 0) {
+                StopsToggle(stops, open, onToggle)
+            } else if (steady) {
+                Box(
+                    Modifier.height(LocalMinimumInteractiveComponentSize.current),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        stringResource(R.string.no_stops_between),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -944,6 +980,7 @@ private fun Headsign(
     destination: String,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     val spoken = stringResource(R.string.towards, destination)
     Row(
@@ -957,7 +994,12 @@ private fun Headsign(
             modifier = Modifier.padding(top = ObehyTheme.spacing.xs / 2).size(ObehyTheme.sizes.iconSmall),
             tint = tint,
         )
-        Text(destination, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            destination,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

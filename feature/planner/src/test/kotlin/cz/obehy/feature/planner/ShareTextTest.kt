@@ -25,13 +25,16 @@ class ShareTextTest {
             Praha hl.n. → Brno hl.n.
             Mon 7 Dec, 08:17 → 11:02 (2 h 45 min)
 
-            08:17 Praha hl.n. (platform 3) → 09:45 Havlíčkův Brod
-            R 9 Vysočina towards Brno hl.n.
+            Train R 9 Vysočina → Brno hl.n.
+            08:17 Praha hl.n. (platform 3)
+            09:45 Havlíčkův Brod
             5 min late, timetable 08:12 → 09:40
 
             Change 7 min
-            09:52 Havlíčkův Brod → 11:02 Brno hl.n.
-            Os 4821
+
+            Train Os 4821
+            09:52 Havlíčkův Brod
+            11:02 Brno hl.n.
             """.trimIndent(),
             text,
         )
@@ -46,13 +49,16 @@ class ShareTextTest {
             Praha hl.n. → Brno hl.n.
             po 7. 12., 8:17 → 11:02 (2 h 45 min)
 
-            8:17 Praha hl.n. (nást. 3) → 9:45 Havlíčkův Brod
-            R 9 Vysočina směr Brno hl.n.
+            Vlak R 9 Vysočina → Brno hl.n.
+            8:17 Praha hl.n. (nást. 3)
+            9:45 Havlíčkův Brod
             Zpoždění 5 min, podle jízdního řádu 8:12 → 9:40
 
             Přestup 7 min
-            9:52 Havlíčkův Brod → 11:02 Brno hl.n.
-            Os 4821
+
+            Vlak Os 4821
+            9:52 Havlíčkův Brod
+            11:02 Brno hl.n.
             """.trimIndent(),
             text,
         )
@@ -80,19 +86,23 @@ class ShareTextTest {
 
             Walk 6 min → Anděl
 
-            07:56 Anděl → 08:08 Hlavní nádraží
-            9 towards Spojovací
+            Train 9 → Spojovací
+            07:56 Anděl
+            08:08 Hlavní nádraží
             Cancelled
 
             Walk 4 min → Praha hl.n.
 
             Change 12 min
-            08:20 Praha hl.n. → 09:00 Kolín
-            R 9 towards Brno hl.n.
+
+            Train R 9 → Brno hl.n.
+            08:20 Praha hl.n.
+            09:00 Kolín
 
             No change, continues as
-            09:02 Kolín → 11:02 Brno hl.n.
-            R 19
+            Train R 19
+            09:02 Kolín
+            11:02 Brno hl.n.
 
             Walk 8 min → Zelný trh
             """.trimIndent(),
@@ -171,13 +181,15 @@ class ShareTextTest {
         return ShareWords(
             journey = strings.getValue("share_text_journey"),
             summary = strings.getValue("share_text_summary"),
-            ride = strings.getValue("share_text_ride"),
+            line = strings.getValue("share_text_line"),
             platform = strings.getValue("share_text_platform"),
             towards = strings.getValue("share_text_towards"),
             late = strings.getValue("share_text_late"),
             cancelled = strings.getValue("share_text_cancelled"),
             change = strings.getValue("share_text_change"),
             walk = strings.getValue("share_text_walk"),
+            stop = strings.getValue("share_text_stop"),
+            mode = { if (folder.isEmpty()) "Train" else "Vlak" },
             stay = strings.getValue("share_text_stay"),
             hours = strings.getValue("duration_hours"),
             minutes = strings.getValue("duration_minutes"),

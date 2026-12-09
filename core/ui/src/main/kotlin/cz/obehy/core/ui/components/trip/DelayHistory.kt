@@ -8,15 +8,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,16 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -62,12 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import cz.obehy.core.model.HistoryLoad
@@ -76,18 +59,17 @@ import cz.obehy.core.model.PastRun
 import cz.obehy.core.model.PastStop
 import cz.obehy.core.model.Punctuality
 import cz.obehy.core.model.TripHistory
+import cz.obehy.core.model.weeks
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.R
 import cz.obehy.core.ui.components.PunctualityTone
-import cz.obehy.core.ui.components.ToneColors
 import cz.obehy.core.ui.components.VehicleId
 import cz.obehy.core.ui.components.colors
 import cz.obehy.core.ui.components.delayCaption
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.time.temporal.ChronoUnit
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import java.time.format.TextStyle as DayNames
 
@@ -95,14 +77,10 @@ import java.time.format.TextStyle as DayNames
  * How the trip ran on the days before, over the stretch the journey rides: how often it left and
  * arrived on time, each day's delay, and how late it usually is stop by stop. Asked for
  * ([onReach]) only once it comes on screen; a trip with no history says so in a line.
- *
- * Still drawn three ways ([variant], `Experiment.DelayHistory`): A a calendar of the days, B a
- * chart of them with the stops as a profile, C the stops as bars with the days in a table.
  */
 @Composable
 fun DelayHistorySection(
     load: HistoryLoad,
-    variant: String,
     onReach: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -118,7 +96,7 @@ fun DelayHistorySection(
     ) {
         // It comes while the screen is being read: what's under it is pushed down gently, not at once.
         Box(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
-            DelayHistoryBody(load, variant, onRetry)
+            DelayHistoryBody(load, onRetry)
         }
     }
 }
@@ -126,7 +104,6 @@ fun DelayHistorySection(
 @Composable
 private fun DelayHistoryBody(
     load: HistoryLoad,
-    variant: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -150,7 +127,7 @@ private fun DelayHistoryBody(
 
             is HistoryLoad.Loaded -> {
                 val history = load.history?.takeUnless { it.isEmpty }
-                if (history == null) Caption(stringResource(R.string.history_none)) else History(history, variant)
+                if (history == null) Caption(stringResource(R.string.history_none)) else History(history)
             }
         }
     }
@@ -159,7 +136,6 @@ private fun DelayHistoryBody(
 @Composable
 private fun History(
     history: TripHistory,
-    variant: String,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.m)) {
@@ -168,30 +144,13 @@ private fun History(
         var picked by rememberSaveable(history.until) { mutableStateOf<String?>(null) }
         val run = history.runs.firstOrNull { it.date.toString() == picked } ?: history.runs.first()
         val onPick = { day: PastRun -> picked = day.date.toString() }
-        when (variant) {
-            "B" -> {
-                DayChart(history, run, onPick)
-                DayDetail(run)
-                if (history.stops.size > 2) StopProfile(history.stops)
-            }
-
-            "C" -> {
-                if (history.stops.size > 2) StopBars(history.stops)
-                Folded(stringResource(R.string.history_day_by_day)) { DayTable(history.runs) }
-            }
-
-            else -> {
-                DayCalendar(history, run, onPick)
-                DayDetail(run)
-                if (history.stops.size > 2) {
-                    Folded(stringResource(R.string.history_by_stop)) { StopTable(history.stops) }
-                }
-            }
+        DayCalendar(history, run, onPick)
+        DayDetail(run)
+        if (history.stops.size > 2) {
+            Folded(stringResource(R.string.history_by_stop)) { StopTable(history.stops) }
         }
     }
 }
-
-// What every variant opens with.
 
 /** The stretch and how many runs are told of, then the few numbers that answer "is it usually late?". */
 @Composable
@@ -362,18 +321,6 @@ private fun rememberDateFormat(skeleton: String): DateTimeFormatter {
     }
 }
 
-/** The dates a history covers, oldest first, a run to each that had one. */
-private fun TripHistory.calendar(): List<Pair<LocalDate, PastRun?>> {
-    val byDate = runs.associateBy { it.date }
-    val first = minOf(since, runs.lastOrNull()?.date ?: since)
-    val days =
-        ChronoUnit.DAYS
-            .between(first, until)
-            .toInt()
-            .coerceIn(0, MAX_DAYS)
-    return (0..days).map { first.plusDays(it.toLong()) }.map { it to byDate[it] }
-}
-
 /** The closer look at one day: leaving, arriving, the latest it was on the way, and what worked it. */
 @Composable
 private fun DayDetail(
@@ -454,8 +401,7 @@ private fun Folded(
     }
 }
 
-// A: the days as a calendar, a week to a row, so the same weekday stands in one column.
-
+/** The days as a calendar, a week to a row from Monday to Sunday. */
 @Composable
 private fun DayCalendar(
     history: TripHistory,
@@ -466,27 +412,30 @@ private fun DayCalendar(
     val spacing = ObehyTheme.spacing
     val locale = LocalConfiguration.current.locales[0]
     val spoken = rememberDateFormat("EEEEdMMMM")
-    val weeks = history.calendar().chunked(DAYS_PER_WEEK)
+    val weeks = remember(history) { history.weeks() }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Caption(stringResource(R.string.history_arrival_delays))
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            weeks.first().forEach { (date, _) ->
+            DayOfWeek.entries.forEach { day ->
                 Text(
-                    date.dayOfWeek.getDisplayName(DayNames.SHORT_STANDALONE, locale),
+                    day.getDisplayName(DayNames.SHORT_STANDALONE, locale),
                     Modifier.weight(1f).clearAndSetSemantics {},
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }
-            repeat(DAYS_PER_WEEK - weeks.first().size) { Spacer(Modifier.weight(1f)) }
         }
         weeks.forEach { week ->
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                week.forEach { (date, run) ->
-                    DayCell(date, run, picked = run != null && run == picked, onPick, spoken, Modifier.weight(1f))
+                week.forEach { day ->
+                    if (day == null) {
+                        Spacer(Modifier.weight(1f))
+                    } else {
+                        val run = day.run
+                        DayCell(day.date, run, run != null && run == picked, onPick, spoken, Modifier.weight(1f))
+                    }
                 }
-                repeat(DAYS_PER_WEEK - week.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -637,367 +586,5 @@ private fun DelayWords(
     )
 }
 
-// B: the days as bars, each with its number; the stops as a line along the way.
-
-/** What a chart is drawn in: taken from the theme, as a canvas can't ask for it. */
-private class ChartInk(
-    val tones: Map<PunctualityTone, ToneColors>,
-    val quiet: Color,
-    val line: Color,
-    val picked: Color,
-    val label: TextStyle,
-    val strong: TextStyle,
-)
-
-@Composable
-private fun chartInk(): ChartInk =
-    ChartInk(
-        tones = PunctualityTone.entries.associateWith { it.colors },
-        quiet = MaterialTheme.colorScheme.outlineVariant,
-        line = MaterialTheme.colorScheme.onSurfaceVariant,
-        picked = MaterialTheme.colorScheme.primary,
-        label = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-        strong = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-    )
-
-private fun DrawScope.label(
-    measurer: TextMeasurer,
-    text: String,
-    style: TextStyle,
-    centre: Float,
-    top: Float,
-) {
-    val laid = measurer.measure(text, style, maxLines = 1)
-    val left = (centre - laid.size.width / 2f).coerceIn(0f, (size.width - laid.size.width).coerceAtLeast(0f))
-    drawText(laid, topLeft = Offset(left, top))
-}
-
-@Composable
-private fun DayChart(
-    history: TripHistory,
-    picked: PastRun,
-    onPick: (PastRun) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val days = remember(history) { history.calendar() }
-    val ink = chartInk()
-    val measurer = rememberTextMeasurer()
-    val sizes = ObehyTheme.sizes
-    val numbers = days.map { (_, run) -> run?.takeUnless { it.cancelled }?.end?.number() }
-    val spoken = rememberDateFormat("dMMMM")
-    val words =
-        days
-            .mapNotNull { (date, run) -> run?.let { spoken.format(date) + " " + it.end.caption(it.cancelled) } }
-            .joinToString(", ")
-    val pick by rememberUpdatedState(onPick)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs)) {
-        Caption(stringResource(R.string.history_arrival_delays))
-        Canvas(
-            Modifier
-                .fillMaxWidth()
-                .height(sizes.historyChart)
-                .semantics { contentDescription = words }
-                .pointerInput(days) {
-                    detectTapGestures { at ->
-                        val slot = (at.x / (size.width.toFloat() / days.size)).toInt().coerceIn(days.indices)
-                        // The day touched, or the nearest one that ran.
-                        days
-                            .indices
-                            .filter { days[it].second != null }
-                            .minByOrNull { abs(it - slot) }
-                            ?.let { pick(days[it].second!!) }
-                    }
-                },
-        ) {
-            val slot = size.width / days.size
-            val labelHeight =
-                measurer
-                    .measure("0", ink.label)
-                    .size.height
-                    .toFloat()
-            val numberHeight =
-                measurer
-                    .measure("0", ink.strong)
-                    .size.height
-                    .toFloat()
-            val base = size.height - labelHeight - sizes.historyBarLeast.toPx()
-            val room = base - numberHeight - sizes.historyBarLeast.toPx()
-            val most = days.maxOf { (_, run) -> run?.end?.minutes ?: 0 }.coerceAtLeast(LEAST_SCALE_MIN)
-            val barWidth = minOf(slot * BAR_SHARE, sizes.historyBarWidth.toPx())
-            val least = sizes.historyBarLeast.toPx()
-            drawLine(ink.quiet, Offset(0f, base), Offset(size.width, base), strokeWidth = density)
-            days.forEachIndexed { index, (date, run) ->
-                val centre = slot * (index + HALF)
-                val isPicked = run != null && run == picked
-                label(
-                    measurer,
-                    date.dayOfMonth.toString(),
-                    if (isPicked) ink.strong.copy(color = ink.picked) else ink.label,
-                    centre,
-                    size.height - labelHeight,
-                )
-                if (run == null) return@forEachIndexed
-                val tone = ink.tones.getValue(run.end.tone(run.cancelled))
-                if (run.cancelled) {
-                    cross(Offset(centre, base - barWidth / 2 - least), barWidth / 2, tone.text)
-                    return@forEachIndexed
-                }
-                val minutes = (run.end.minutes ?: 0).coerceAtLeast(0)
-                val height = least + (room - least) * minutes / most
-                if (isPicked) {
-                    drawRoundRect(
-                        ink.picked,
-                        Offset(centre - barWidth / 2 - least, base - height - least),
-                        Size(barWidth + 2 * least, height + least),
-                        CornerRadius(least * 2),
-                        style = Stroke(density * 2),
-                    )
-                }
-                drawRoundRect(
-                    tone.text,
-                    Offset(centre - barWidth / 2, base - height),
-                    Size(barWidth, height),
-                    CornerRadius(least),
-                )
-                numbers[index]?.let {
-                    label(
-                        measurer,
-                        it,
-                        ink.strong.copy(color = tone.text),
-                        centre,
-                        base - height - numberHeight - least,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** A cross for a day that didn't run. */
-private fun DrawScope.cross(
-    centre: Offset,
-    arm: Float,
-    color: Color,
-) {
-    val width = arm / 2
-    drawLine(color, centre + Offset(-arm, -arm), centre + Offset(arm, arm), width, StrokeCap.Round)
-    drawLine(color, centre + Offset(-arm, arm), centre + Offset(arm, -arm), width, StrokeCap.Round)
-}
-
-/** The usual delay stop by stop as a line, over a band up to what nine runs in ten kept within. */
-@Composable
-private fun StopProfile(
-    stops: List<PastStop>,
-    modifier: Modifier = Modifier,
-) {
-    val ink = chartInk()
-    val measurer = rememberTextMeasurer()
-    val sizes = ObehyTheme.sizes
-    val spacing = ObehyTheme.spacing
-    val worst = stops.maxBy { it.typical.minutes ?: Int.MIN_VALUE }
-    val numbers = stops.map { it.typical.number() }
-    val words =
-        stops
-            .map {
-                stringResource(
-                    R.string.history_stop_spoken,
-                    it.name,
-                    it.typical.caption(),
-                )
-            }.joinToString(". ")
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        Text(stringResource(R.string.history_by_stop), style = MaterialTheme.typography.titleSmall)
-        Caption(stringResource(R.string.history_profile_legend))
-        Canvas(
-            Modifier
-                .fillMaxWidth()
-                .height(sizes.historyProfile)
-                .semantics { contentDescription = words },
-        ) {
-            val numberHeight =
-                measurer
-                    .measure("0", ink.strong)
-                    .size.height
-                    .toFloat()
-            val dot = sizes.historyBarLeast.toPx()
-            val top = numberHeight + dot * 2
-            val bottom = size.height - dot * 2
-            val typical = stops.map { it.typical.minutes ?: 0 }
-            val within = stops.mapIndexed { n, it -> maxOf(it.mostlyWithinMinutes ?: typical[n], typical[n]) }
-            val low = minOf(typical.min(), 0)
-            val high = maxOf(within.max(), low + LEAST_SCALE_MIN)
-
-            fun x(index: Int) = dot * 2 + (size.width - dot * 4) * index / (stops.size - 1)
-
-            fun y(minutes: Int) = bottom - (bottom - top) * (minutes - low) / (high - low)
-
-            // On time's line, to read the rest against.
-            drawLine(ink.quiet, Offset(0f, y(0)), Offset(size.width, y(0)), strokeWidth = density)
-            val band = Path()
-            stops.indices.forEach {
-                if (it ==
-                    0
-                ) {
-                    band.moveTo(x(it), y(within[it]))
-                } else {
-                    band.lineTo(x(it), y(within[it]))
-                }
-            }
-            stops.indices.reversed().forEach { band.lineTo(x(it), y(typical[it])) }
-            band.close()
-            drawPath(band, ink.line.copy(alpha = BAND_ALPHA))
-            val line = Path()
-            stops.indices.forEach {
-                if (it ==
-                    0
-                ) {
-                    line.moveTo(x(it), y(typical[it]))
-                } else {
-                    line.lineTo(x(it), y(typical[it]))
-                }
-            }
-            drawPath(line, ink.line, style = Stroke(dot * LINE_SHARE, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            stops.forEachIndexed { index, stop ->
-                val tone = ink.tones.getValue(stop.typical.tone())
-                drawCircle(tone.text, dot, Offset(x(index), y(typical[index])))
-                // Numbered at the two ends and where it's latest; the dots between say the rest by height.
-                if (index == 0 || index == stops.lastIndex || stop === worst) {
-                    label(
-                        measurer,
-                        numbers[index],
-                        ink.strong.copy(color = tone.text),
-                        x(index),
-                        y(typical[index]) - numberHeight - dot,
-                    )
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
-            Caption(stops.first().name, Modifier.weight(1f))
-            Text(
-                stops.last().name,
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End,
-            )
-        }
-        if (worst.typical.punctuality?.late == true) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.history_latest_at, worst.name),
-                    Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                PastDelayChip(worst.typical)
-            }
-        }
-    }
-}
-
-// C: the stops as bars, the days in a table.
-
-/** Each stop's usual delay as a bar with its number, a lighter stretch on to what nine runs in ten kept within. */
-@Composable
-private fun StopBars(
-    stops: List<PastStop>,
-    modifier: Modifier = Modifier,
-) {
-    val spacing = ObehyTheme.spacing
-    val sizes = ObehyTheme.sizes
-    val most =
-        stops
-            .maxOf { maxOf(it.mostlyWithinMinutes ?: 0, it.typical.minutes ?: 0) }
-            .coerceAtLeast(LEAST_SCALE_MIN)
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        Text(stringResource(R.string.history_by_stop), style = MaterialTheme.typography.titleSmall)
-        stops.forEach { stop ->
-            val tone = stop.typical.tone().colors
-            val words = stringResource(R.string.history_stop_spoken, stop.name, stop.typical.caption())
-            Row(
-                Modifier.clearAndSetSemantics { contentDescription = words },
-                horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StopName(stop.name, Modifier.weight(1f))
-                Canvas(Modifier.size(sizes.historyStopBar, sizes.historyStopBarHeight)) {
-                    val round = CornerRadius(size.height / 2)
-                    val typical = (stop.typical.minutes ?: 0).coerceAtLeast(0)
-                    val within = maxOf(stop.mostlyWithinMinutes ?: typical, typical)
-                    drawRoundRect(track, size = size, cornerRadius = round)
-                    // Never less than a dot: on time still shows as something measured.
-                    val solid = maxOf(size.width * typical / most, size.height)
-                    val light = maxOf(size.width * within / most, solid)
-                    drawRoundRect(
-                        tone.text.copy(alpha = BAR_TAIL_ALPHA),
-                        size = Size(light, size.height),
-                        cornerRadius = round,
-                    )
-                    drawRoundRect(tone.text, size = Size(solid, size.height), cornerRadius = round)
-                }
-                DelayWords(stop.typical, Modifier.width(sizes.historyDelayColumn))
-            }
-        }
-        Caption(stringResource(R.string.history_bar_legend))
-    }
-}
-
-/** The days latest first, a row each: leaving, arriving, and what worked it. */
-@Composable
-private fun DayTable(
-    runs: List<PastRun>,
-    modifier: Modifier = Modifier,
-) {
-    val spacing = ObehyTheme.spacing
-    val column = ObehyTheme.sizes.historyDelayColumn
-    val date = rememberDateFormat("EEEdM")
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
-            Spacer(Modifier.weight(1f))
-            HeadCell(stringResource(R.string.history_departure), Modifier.width(column))
-            HeadCell(stringResource(R.string.history_arrival), Modifier.width(column))
-        }
-        runs.forEach { run ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(date.format(run.date), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                    run.vehicles.firstOrNull()?.let { VehicleId(it) }
-                }
-                if (run.cancelled) {
-                    DelayWords(run.end, Modifier.width(column * 2 + spacing.s), cancelled = true)
-                } else {
-                    DelayWords(run.start, Modifier.width(column))
-                    DelayWords(run.end, Modifier.width(column))
-                }
-            }
-        }
-    }
-}
-
 private const val PERCENT = 100
-private const val DAYS_PER_WEEK = 7
-
-/** No history covers more days than the API keeps: a guard, should it ever answer with years. */
-private const val MAX_DAYS = 41
-
-/** A chart's scale never tops out below this many minutes, so a minute late doesn't tower. */
-private const val LEAST_SCALE_MIN = 5
-
-/** How much of its slot a day's bar takes. */
-private const val BAR_SHARE = 0.6f
-private const val HALF = 0.5f
-private const val BAND_ALPHA = 0.16f
-private const val BAR_TAIL_ALPHA = 0.35f
-private const val LINE_SHARE = 0.6f
 private const val FLIPPED = 180f

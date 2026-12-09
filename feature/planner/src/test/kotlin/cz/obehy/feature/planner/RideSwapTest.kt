@@ -13,7 +13,6 @@ import cz.obehy.core.data.SearchHistoryStore
 import cz.obehy.core.data.SessionStore
 import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.data.TripRepository
-import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.Itinerary
 import cz.obehy.core.model.LatLon
 import cz.obehy.core.model.Place
@@ -206,12 +205,17 @@ class RideSwapTest {
             // MOTIS's own alternatives, in its order: earlier metros that still make the bus, later buses off the metro.
             assertEquals(listOf("A 06:06", "A 06:03", "A 06:00"), vm.options(1, later = false).departures())
             assertEquals(listOf("300 06:30", "X399 06:35", "330 06:55"), vm.options(3, later = true).departures())
-            // The other way nothing fits around the rest, so the whole journey is asked for again, a minute on or back.
+            // The other way nothing fits around the rest: the whole journey is asked for again, a minute on,
+            // while the bus is reached just as it leaves, so there is no earlier one to look for.
             assertEquals(listOf("A 06:12", "A 06:18", "A 06:30", "A 06:40"), vm.options(1, later = true).departures())
-            assertEquals(listOf("300 06:15", "X399 06:05", "300 06:00"), vm.options(3, later = false).departures())
+            assertEquals(
+                SwapSide.None,
+                vm.state.value.neighbours
+                    .getValue(3)
+                    .earlier,
+            )
             val asked = plans().drop(1)
-            assertEquals(setOf("2026-12-07T06:07:00Z", "2026-12-07T07:01:00Z"), asked.map { it["time"] }.toSet())
-            assertEquals("true", asked.single { it["time"] == "2026-12-07T07:01:00Z" }["arriveBy"])
+            assertEquals("2026-12-07T06:07:00Z", asked.single()["time"])
             assertEquals(
                 "3",
                 requests
@@ -262,7 +266,7 @@ class RideSwapTest {
         }
 
     @Test
-    fun `a journey with a swapped ride plans on from the stop for a later one, and up to it for an earlier one`() =
+    fun `a journey with a swapped ride plans on from the stop, or up to it for an earlier first one`() =
         runTest(dispatcher) {
             val vm = opened()
             vm.act(PlannerAction.SwapRide(1, vm.options(1, later = false).first()))
@@ -272,8 +276,10 @@ class RideSwapTest {
             val bus = swapped.rides.last()
 
             // No id, so no alternatives of MOTIS's own: every side is a search around what's kept.
-            val onward = plans().single { it["fromPlace"] == bus.from.stopId }
-            assertEquals("2026-12-07T06:26:00Z", onward["time"])
+            val onward =
+                plans().single {
+                    it["fromPlace"] == bus.from.stopId && it["time"] == "2026-12-07T06:26:00Z"
+                }
             assertEquals("50.1436,14.1036", onward["toPlace"])
             val upTo = plans().single { it["toPlace"] == metro.to.stopId }
             assertEquals("2026-12-07T06:19:00Z", upTo["time"])
@@ -365,6 +371,47 @@ class RideSwapTest {
         }
 
     @Test
+    fun `no swap of a later ride changes the rides before it`() =
+        runTest(dispatcher) {
+            val vm = opened()
+            repeat(3) { step ->
+                val before =
+                    vm.journey.rides
+                        .first()
+                        .tripId
+                listOf(false, true)
+                    .mapNotNull {
+                        vm.state.value.neighbours
+                            .getValue(3)
+                            .side(it) as? SwapSide.Found
+                    }.flatMap { it.options }
+                    .forEach { swap ->
+                        assertEquals(
+                            before,
+                            swap.journey.rides
+                                .first()
+                                .tripId,
+                        )
+                    }
+                // The metro first, then the bus twice.
+                val index = if (step == 0) 1 else 3
+                vm.act(PlannerAction.SwapRide(index, vm.options(index, later = step > 0).first()))
+                advanceUntilIdle()
+            }
+        }
+
+    @Test
+    fun `after a missed change only what is still to leave is offered`() =
+        runTest(dispatcher) {
+            val vm = opened()
+            clock = Instant.parse("2026-12-07T06:40:00Z")
+            vm.act(PlannerAction.RetrySwaps)
+            advanceUntilIdle()
+            // MOTIS's own 6:30 and 6:35 are gone.
+            assertEquals(listOf("330 06:55"), vm.options(3, later = true).departures())
+        }
+
+    @Test
     fun `nothing found is the end of the list, a failure can be tried again`() =
         runTest(dispatcher) {
             val vm = opened()
@@ -415,18 +462,6 @@ class RideSwapTest {
             back.act(PlannerAction.RestoreOriginal)
             advanceUntilIdle()
             assertEquals(original, back.journey)
-        }
-
-    @Test
-    fun `the variant picked in settings is the one the journey shows`() =
-        runTest(dispatcher) {
-            val vm = viewModel()
-            advanceUntilIdle()
-            assertEquals(Experiment.AlternativesSwipe.variants.first(), vm.state.value.swapStyle)
-            assertTrue(
-                vm.state.value.neighbours
-                    .isEmpty(),
-            )
         }
 
     private companion object {

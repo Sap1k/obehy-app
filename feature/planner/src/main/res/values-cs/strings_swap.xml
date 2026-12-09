@@ -5,6 +5,6 @@
     <string name="swap_none_earlier">Dřív nic nejede</string>
     <string name="swap_none_later">Později nic nejede</string>
     <string name="swap_failed">Nepodařilo se načíst</string>
-    <string name="swap_option">%1$s v %2$s</string>
+    <string name="no_stops_between">Bez mezizastávek</string>
     <string name="swap_restore">Zpět na původní</string>
 </resources>

@@ -10,9 +10,10 @@
     <!-- A journey as a message to a friend. -->
     <string name="share_text_journey">%1$s → %2$s</string>
     <string name="share_text_summary">%1$s, %2$s → %3$s (%4$s)</string>
-    <string name="share_text_ride">%1$s %2$s → %3$s %4$s</string>
+    <string name="share_text_line">%1$s %2$s</string>
+    <string name="share_text_stop">%1$s %2$s</string>
     <string name="share_text_platform">%1$s (platform %2$s)</string>
-    <string name="share_text_towards">%1$s towards %2$s</string>
+    <string name="share_text_towards">%1$s → %2$s</string>
     <string name="share_text_late">%1$d min late, timetable %2$s → %3$s</string>
     <string name="share_text_cancelled">Cancelled</string>
     <string name="share_text_change">Change %s</string>

@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.obehy.core.data.PinnedRouteRepository
 import cz.obehy.core.data.SavedJourneyRepository
-import cz.obehy.core.data.SettingsRepository
-import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.Itinerary
 import cz.obehy.core.model.JourneyQuery
 import cz.obehy.core.model.PinnedRoute
@@ -34,8 +32,6 @@ data class SavedState(
     val pinned: List<PinnedRoute> = emptyList(),
     /** The keys of every saved journey, those over and no longer listed too. */
     val keys: Set<String> = emptySet(),
-    /** Which of [Experiment.ShareCard]'s pictures a journey is shared as. */
-    val shareCard: String = Experiment.ShareCard.variants.first(),
 ) {
     fun isSaved(itinerary: Itinerary): Boolean = itinerary.key in keys
 
@@ -54,7 +50,6 @@ class SavedViewModel
     constructor(
         private val journeys: SavedJourneyRepository,
         private val routes: PinnedRouteRepository,
-        settings: SettingsRepository,
     ) : ViewModel() {
         /** The clock; tests set their own. */
         internal var now: () -> Instant = Instant::now
@@ -63,7 +58,7 @@ class SavedViewModel
         private val moment = MutableStateFlow(0)
 
         val state: StateFlow<SavedState> =
-            combine(journeys.journeys, routes.routes, settings.settings, moment) { saved, pinned, settings, _ ->
+            combine(journeys.journeys, routes.routes, moment) { saved, pinned, _ ->
                 val at = now()
                 val (over, ahead) = saved.partition { it.isOver(at) }
                 SavedState(
@@ -71,7 +66,6 @@ class SavedViewModel
                     earlier = over.sortedByDescending { it.itinerary.end.expected }.take(EARLIER_SHOWN),
                     pinned = pinned,
                     keys = saved.mapTo(mutableSetOf()) { it.key },
-                    shareCard = settings.variant(Experiment.ShareCard),
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MS), SavedState())
 

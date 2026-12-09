@@ -265,7 +265,7 @@ private fun TripContent(
         Arriving(hasTrainSection(trip, state.composition)) { TrainSection(trip, state.composition) }
         // Only Oběhy keeps a history, and only of the trips it knows.
         Arriving(info != null) {
-            DelayHistorySection(state.history, state.historyVariant, onReach = onHistory, onRetry = onHistory)
+            DelayHistorySection(state.history, onReach = onHistory, onRetry = onHistory)
         }
         Arriving(info?.notes?.isEmpty == false) { info?.let { NotesSection(it.notes) } }
         Arriving(info?.connections?.isNotEmpty() == true) { info?.let { ConnectionsSection(it.connections) } }

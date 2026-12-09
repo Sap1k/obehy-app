@@ -24,11 +24,6 @@
     <string name="history_arrival_delays">Arrival delay, minutes</string>
     <string name="history_day_spoken">%1$s, %2$s</string>
     <string name="history_by_stop">By stop</string>
-    <string name="history_day_by_day">Day by day</string>
     <string name="history_on_time">On time</string>
     <string name="history_usually">Usually</string>
-    <string name="history_stop_spoken">%1$s, usually %2$s</string>
-    <string name="history_bar_legend">Usual delay; the lighter part covers 9 runs in 10.</string>
-    <string name="history_profile_legend">Usual delay along the way, in minutes; the band covers 9 runs in 10.</string>
-    <string name="history_latest_at">Latest at %1$s</string>
 </resources>

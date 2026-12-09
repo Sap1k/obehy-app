@@ -5,6 +5,6 @@
     <string name="swap_none_earlier">Nothing earlier</string>
     <string name="swap_none_later">Nothing later</string>
     <string name="swap_failed">Couldn’t load</string>
-    <string name="swap_option">%1$s at %2$s</string>
+    <string name="no_stops_between">No stops between</string>
     <string name="swap_restore">Back to original</string>
 </resources>

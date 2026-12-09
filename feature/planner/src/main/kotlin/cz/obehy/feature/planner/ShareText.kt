@@ -3,20 +3,27 @@ package cz.obehy.feature.planner
 import android.content.res.Resources
 import cz.obehy.core.model.Itinerary
 import cz.obehy.core.model.Leg
+import cz.obehy.core.model.Mode
+import cz.obehy.core.ui.label
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import cz.obehy.core.ui.R as UiR
 
 /** The words a shared journey is written with, in one language; the patterns are `String.format`'s. */
 internal data class ShareWords(
     val journey: String,
     val summary: String,
-    val ride: String,
+    /** A line under its kind of transport: "Tram 9". */
+    val line: String,
     val platform: String,
     val towards: String,
+    val stop: String,
+    /** What a kind of transport is called before its line. Null where the line says it all. */
+    val mode: (Mode) -> String?,
     val late: String,
     val cancelled: String,
     val change: String,
@@ -31,9 +38,13 @@ internal fun shareWords(resources: Resources) =
     ShareWords(
         journey = resources.getString(R.string.share_text_journey),
         summary = resources.getString(R.string.share_text_summary),
-        ride = resources.getString(R.string.share_text_ride),
+        line = resources.getString(R.string.share_text_line),
         platform = resources.getString(R.string.share_text_platform),
         towards = resources.getString(R.string.share_text_towards),
+        stop = resources.getString(R.string.share_text_stop),
+        mode = { mode ->
+            mode.takeUnless { it.label == UiR.string.mode_other }?.let { resources.getString(it.label) }
+        },
         late = resources.getString(R.string.share_text_late),
         cancelled = resources.getString(R.string.share_text_cancelled),
         change = resources.getString(R.string.share_text_change),
@@ -72,8 +83,8 @@ internal class ShareClock(
 }
 
 /**
- * [itinerary], searched [from] → [to], as a message to a friend: where and when, then each ride on
- * its own lines with what comes between them. The times are the ones expected now; a ride running
+ * [itinerary], searched [from] → [to], as a message to a friend: where and when, then each ride and
+ * what comes between them, set apart. The times are the ones expected now; a ride running
  * late says so, with its timetable times.
  */
 internal fun journeyShareText(
@@ -98,11 +109,18 @@ internal fun journeyShareText(
         )
     val legs = itinerary.legs
     val parts =
-        legs.mapIndexedNotNull { index, leg ->
+        legs.flatMapIndexed { index, leg ->
             when (leg) {
                 is Leg.Transit -> {
                     val before = legs.subList(0, index).lastOrNull { it is Leg.Transit }
-                    rideLines(leg, before, words, locale, clock)
+                    val change =
+                        if (before == null || leg.staySeated) {
+                            null
+                        } else {
+                            val wait = Duration.between(before.end.expected, leg.start.expected)
+                            listOf(words.change.format(locale, clock.length(wait)))
+                        }
+                    listOfNotNull(change, rideLines(leg, words, locale, clock))
                 }
 
                 is Leg.Walk -> {
@@ -110,9 +128,9 @@ internal fun journeyShareText(
                     val between = index in 1 until legs.lastIndex
                     // Between two rides at one stop, the change already says it.
                     if ((between && leg.from.name == leg.to.name) || leg.duration < SHORTEST_WALK) {
-                        null
+                        emptyList()
                     } else {
-                        listOf(words.walk.format(locale, clock.length(leg.duration), target))
+                        listOf(listOf(words.walk.format(locale, clock.length(leg.duration), target)))
                     }
                 }
             }
@@ -120,34 +138,20 @@ internal fun journeyShareText(
     return (listOf(head) + parts).joinToString("\n\n") { it.joinToString("\n") }
 }
 
-/** One ride: the change to it, when and where, what it is, and how late it runs. */
+/** One ride: what it is and where it goes, then where and when it is boarded and left, and how late it runs. */
 private fun rideLines(
     ride: Leg.Transit,
-    before: Leg?,
     words: ShareWords,
     locale: Locale,
     clock: ShareClock,
 ): List<String> =
     buildList {
-        if (before != null) {
-            if (ride.staySeated) {
-                add(words.stay)
-            } else {
-                val wait = Duration.between(before.end.expected, ride.start.expected)
-                add(words.change.format(locale, clock.length(wait)))
-            }
-        }
+        if (ride.staySeated) add(words.stay)
+        val line = words.mode(ride.mode)?.let { words.line.format(locale, it, ride.name) } ?: ride.name
+        add(ride.headsign?.let { words.towards.format(locale, line, it) } ?: line)
         val boarding = ride.from.track?.let { words.platform.format(locale, ride.from.name, it) } ?: ride.from.name
-        add(
-            words.ride.format(
-                locale,
-                clock.time(ride.start.expected),
-                boarding,
-                clock.time(ride.end.expected),
-                ride.to.name,
-            ),
-        )
-        add(ride.headsign?.let { words.towards.format(locale, ride.name, it) } ?: ride.name)
+        add(words.stop.format(locale, clock.time(ride.start.expected), boarding))
+        add(words.stop.format(locale, clock.time(ride.end.expected), ride.to.name))
         val late = maxOf(ride.start.delayMinutes ?: 0, ride.end.delayMinutes ?: 0)
         when {
             ride.cancelled -> {

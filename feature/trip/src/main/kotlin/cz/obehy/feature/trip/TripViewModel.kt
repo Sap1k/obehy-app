@@ -4,12 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.data.TripRepository
 import cz.obehy.core.data.TripRequest
 import cz.obehy.core.model.Composition
 import cz.obehy.core.model.CompositionStatus
-import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.HistoryLoad
 import cz.obehy.core.model.TripDetail
 import cz.obehy.core.model.TripInfo
@@ -46,8 +44,6 @@ internal data class TripState(
     /** The maps stay on the vehicle. */
     val following: Boolean = false,
     val history: HistoryLoad = HistoryLoad.NotAsked,
-    /** How the history is drawn (`Experiment.DelayHistory`). */
-    val historyVariant: String = Experiment.DelayHistory.variants.first(),
 )
 
 @HiltViewModel
@@ -56,7 +52,6 @@ internal class TripViewModel
     constructor(
         saved: SavedStateHandle,
         private val trips: TripRepository,
-        settings: SettingsRepository,
     ) : ViewModel() {
         private val route = saved.toRoute<TripRoute>()
 
@@ -75,11 +70,6 @@ internal class TripViewModel
 
         init {
             load()
-            viewModelScope.launch {
-                settings.settings.collect { now ->
-                    local.update { it.copy(historyVariant = now.variant(Experiment.DelayHistory)) }
-                }
-            }
         }
 
         /** The plain trip unless it's here already, then what's only known once a trip is opened. */

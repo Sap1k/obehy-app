@@ -1,6 +1,8 @@
 package cz.obehy.core.model
 
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 
 /**
  * How late something was, as the Oběhy API measured it: in shown minutes and its band. Without
@@ -74,6 +76,28 @@ data class TripHistory(
     /** Nothing was recorded: there is no history to show. */
     val isEmpty: Boolean get() = runs.isEmpty()
 }
+
+/** A day of a history's calendar: the [run] it had, if any. */
+data class HistoryDay(
+    val date: LocalDate,
+    val run: PastRun?,
+)
+
+/** The days a history covers as weeks from Monday to Sunday, oldest first; null for a day outside of it. */
+fun TripHistory.weeks(): List<List<HistoryDay?>> {
+    val byDate = runs.associateBy { it.date }
+    val first = maxOf(minOf(since, runs.lastOrNull()?.date ?: since), until.minusDays(MOST_DAYS - 1))
+    val monday = first.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val sunday = until.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+    return generateSequence(monday) { it.plusDays(1) }
+        .takeWhile { it <= sunday }
+        .map { date -> HistoryDay(date, byDate[date]).takeIf { date in first..until } }
+        .chunked(DayOfWeek.entries.size)
+        .toList()
+}
+
+/** As far back as a calendar of days goes. */
+private const val MOST_DAYS = 42L
 
 /** A trip's history as a screen has it: asked for only once someone looks. */
 sealed interface HistoryLoad {

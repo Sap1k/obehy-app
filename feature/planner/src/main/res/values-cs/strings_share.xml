@@ -9,9 +9,10 @@
 
     <string name="share_text_journey">%1$s → %2$s</string>
     <string name="share_text_summary">%1$s, %2$s → %3$s (%4$s)</string>
-    <string name="share_text_ride">%1$s %2$s → %3$s %4$s</string>
+    <string name="share_text_line">%1$s %2$s</string>
+    <string name="share_text_stop">%1$s %2$s</string>
     <string name="share_text_platform">%1$s (nást. %2$s)</string>
-    <string name="share_text_towards">%1$s směr %2$s</string>
+    <string name="share_text_towards">%1$s → %2$s</string>
     <string name="share_text_late">Zpoždění %1$d min, podle jízdního řádu %2$s → %3$s</string>
     <string name="share_text_cancelled">Zrušeno</string>
     <string name="share_text_change">Přestup %s</string>

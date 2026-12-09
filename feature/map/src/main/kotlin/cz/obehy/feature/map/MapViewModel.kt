@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import cz.obehy.core.data.LiveMapAvailability
 import cz.obehy.core.data.LiveMapRepository
 import cz.obehy.core.data.LocationRepository
-import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.data.TripRepository
 import cz.obehy.core.data.cellsFor
 import cz.obehy.core.map.LiveCamera
@@ -13,7 +12,6 @@ import cz.obehy.core.map.followZoom
 import cz.obehy.core.model.BoardSide
 import cz.obehy.core.model.Composition
 import cz.obehy.core.model.CompositionStatus
-import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.HistoryLoad
 import cz.obehy.core.model.LatLon
 import cz.obehy.core.model.LiveMapSource
@@ -107,8 +105,6 @@ internal data class MapUiState(
     val locating: Boolean = false,
     /** The phone couldn't say where it is: to be told once. */
     val noLocation: Boolean = false,
-    /** How a trip's delay history is drawn (`Experiment.DelayHistory`). */
-    val historyVariant: String = Experiment.DelayHistory.variants.first(),
 ) {
     /** The vehicles the filter lets through. */
     val shown: List<LiveVehicle> get() = vehicles.filter { it.mapMode in modes }
@@ -122,7 +118,6 @@ internal class MapViewModel
         private val live: LiveMapRepository,
         private val trips: TripRepository,
         private val location: LocationRepository,
-        settings: SettingsRepository,
     ) : ViewModel(),
         MapActions {
         private val local = MutableStateFlow(MapUiState())
@@ -151,11 +146,6 @@ internal class MapViewModel
         private var cameraAsks = 0
 
         init {
-            viewModelScope.launch {
-                settings.settings.collect { now ->
-                    update { it.copy(historyVariant = now.variant(Experiment.DelayHistory)) }
-                }
-            }
             viewModelScope.launch {
                 source.collect { s ->
                     // Another source's stops and vehicles go by other IDs.
