@@ -65,7 +65,7 @@ class DeparturesViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                listOf("hub", "halt"),
+                listOf("halt", "hub"),
                 model.state.value.results
                     ?.map { it.id },
             )

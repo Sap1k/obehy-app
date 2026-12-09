@@ -133,6 +133,10 @@ data class StopDeparture(
     val late: Boolean,
     val cancelled: Boolean,
     val platform: String?,
+    /** Where an arrival comes from, where its source says. */
+    val origin: String? = null,
+    /** The main stops between here and the trip's other end, in order. */
+    val via: List<String> = emptyList(),
     /** The train's own number (Os 6819), where it has one. */
     val number: String? = null,
     /** Boarding in a wheelchair is possible: by the timetable, or the vehicle that runs it. */

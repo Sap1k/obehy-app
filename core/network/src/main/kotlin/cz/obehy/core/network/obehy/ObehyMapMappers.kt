@@ -165,6 +165,8 @@ fun ObehyDepartures.toBoard(
                     color = row.line.color,
                     textColor = row.line.textColor,
                     headsign = row.headsign,
+                    origin = row.origin,
+                    via = row.via,
                     time = TimePoint(scheduled, row.estimated?.let(::instant) ?: scheduled, realtime = live),
                     late = lateBand(row.punctuality),
                     cancelled = row.punctuality == CANCELLED || row.status == CANCELLED,

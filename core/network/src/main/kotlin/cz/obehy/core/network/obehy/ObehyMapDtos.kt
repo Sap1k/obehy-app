@@ -121,6 +121,10 @@ data class ObehyDeparture(
     val line: Line,
     val tripShortName: String? = null,
     val headsign: String? = null,
+    /** Where an arrival comes from. */
+    val origin: String? = null,
+    /** The main stops between here and the trip's other end, in order. */
+    val via: List<String> = emptyList(),
     val scheduled: String,
     val estimated: String? = null,
     val delayMin: Int? = null,

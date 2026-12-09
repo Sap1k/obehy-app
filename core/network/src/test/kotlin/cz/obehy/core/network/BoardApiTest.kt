@@ -24,9 +24,13 @@ class BoardApiTest {
     @Test
     fun `a stop search asks by name, and a station counts with the stop in front of it`() =
         runTest {
-            val stops = obehy("obehy/stops-search-praha-hl.json").searchStops("praha hl.n.").toBoardStops()
+            val stops =
+                obehy(
+                    "obehy/stops-search-praha-hl.json",
+                ).searchStops("praha hl.n.", near = "50.08,14.43").toBoardStops()
 
             assertEquals("praha hl.n.", seen.single().url.parameters["q"])
+            assertEquals("50.08,14.43", seen.single().url.parameters["near"])
             assertEquals(listOf("Praha,Hlavní", "Praha,Hloubětín", "Praha hlavní nádraží"), stops.map { it.name })
             val station = stops.last()
             assertEquals(BoardSource.Obehy, station.source)

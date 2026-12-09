@@ -69,14 +69,16 @@ class ObehyApi(
     /** The stops in [bbox] (at most [STOPS_BBOX_MAX_DEG2] square degrees). */
     suspend fun stops(bbox: String): ObehyStops = client.get("${baseUrl}stops") { parameter("bbox", bbox) }.body()
 
-    /** Stop places whose name matches [query], whatever its case and diacritics. */
+    /** Stop places whose name matches [query], the likeliest first; [near] (`lat,lon`) favours those around it. */
     suspend fun searchStops(
         query: String,
+        near: String? = null,
         limit: Int = STOP_SEARCH_LIMIT,
     ): ObehyStops =
         client
             .get("${baseUrl}stops") {
                 parameter("q", query)
+                near?.let { parameter("near", it) }
                 parameter("limit", limit)
             }.body()
 

@@ -100,13 +100,13 @@ class DeparturesRepositoryTest {
     private val at = Instant.parse("2026-12-06T08:00:00Z")
 
     @Test
-    fun `with Oběhy alone, stops are Oběhy's, the hubs first`() =
+    fun `with Oběhy alone, stops are Oběhy's, in its order`() =
         runTest {
             settings.setMode(AppMode.Obehy)
 
             val found = departures.search("h").getOrThrow()
 
-            assertEquals(listOf("hub", "halt"), found.map { it.id })
+            assertEquals(listOf("halt", "hub"), found.map { it.id })
             assertTrue(asked.none { it.startsWith("motis") })
         }
 
@@ -117,7 +117,7 @@ class DeparturesRepositoryTest {
 
             val found = departures.search("h").getOrThrow()
 
-            assertEquals(listOf("hub", "halt", "at_wien"), found.map { it.id })
+            assertEquals(listOf("halt", "hub", "at_wien"), found.map { it.id })
             assertEquals(BoardSource.Motis, found.last().source)
         }
 

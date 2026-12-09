@@ -143,8 +143,9 @@ fun ModeSigns(
 }
 
 /**
- * One row on two lines: its line, in a column [lineWidth] wide, then → where it goes, across the
- * whole row; under that its platform, its train number and whether it's step-free, and at the end
+ * One row on two lines: its line, in a column [lineWidth] wide, then → where it goes (an arrival:
+ * where from), across the whole row; under that its platform, its train number, whether it's
+ * step-free and by what stops it goes, and at the end
  * when, large, after the timetable time struck through when it has moved. Within a quarter of an
  * hour of [now] it counts down instead of giving the clock.
  */
@@ -178,14 +179,17 @@ fun DepartureRow(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = null,
-                    Modifier.size(ObehyTheme.sizes.iconSmall),
-                    tint = quiet,
-                )
+                // An arrival says where from, which no arrow points to.
+                if (departure.origin == null) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        Modifier.size(ObehyTheme.sizes.iconSmall),
+                        tint = quiet,
+                    )
+                }
                 Text(
-                    departure.headsign.orEmpty(),
+                    (departure.origin ?: departure.headsign).orEmpty(),
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -210,6 +214,15 @@ fun DepartureRow(
                         Text(it, style = MaterialTheme.typography.labelMedium, color = quiet, maxLines = 1)
                     }
                     if (departure.stepFree) LowFloorIcon()
+                    if (departure.via.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.board_via, departure.via.joinToString(" – ")),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = quiet,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     if (!departure.cancelled) PlannedTime(departure.time, Modifier.alignByBaseline())

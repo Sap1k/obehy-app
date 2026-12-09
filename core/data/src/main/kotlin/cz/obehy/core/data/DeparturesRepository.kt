@@ -12,8 +12,6 @@ import cz.obehy.core.model.Place
 import cz.obehy.core.model.StopBoard
 import cz.obehy.core.network.motis.MotisApi
 import cz.obehy.core.network.obehy.ObehyApi
-import cz.obehy.core.network.obehy.ObehyStops
-import cz.obehy.core.network.obehy.allModes
 import cz.obehy.core.network.obehy.toBoardStops
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -99,8 +97,8 @@ class DeparturesRepository
         suspend fun forgetRecents() = store.clearAll(SavedStopKind.Recent)
 
         /**
-         * Stops matching [text]. Oběhy's come first, the bigger ones before the smaller (its search
-         * has no order of its own beyond the name); beside Transitous, the stops abroad follow.
+         * Stops matching [text], those around [near] favoured. Oběhy's come first; beside
+         * Transitous, the stops abroad follow.
          * One source failing leaves the other's; both failing is a failure.
          */
         suspend fun search(
@@ -113,7 +111,11 @@ class DeparturesRepository
                     coroutineScope {
                         val czech =
                             if (mode?.usesObehy == true) {
-                                async { runCatchingNotCancelled { rankStops(obehy.searchStops(text.trim())) } }
+                                async {
+                                    runCatchingNotCancelled {
+                                        obehy.searchStops(text.trim(), near?.rounded()?.parameter()).toBoardStops()
+                                    }
+                                }
                             } else {
                                 null
                             }
@@ -155,7 +157,7 @@ class DeparturesRepository
                             val near = at.rounded()
                             runCatchingNotCancelled {
                                 obehy
-                                    .stopsNear("${near.lat},${near.lon}", NEAR_METRES, MAX_NEARBY)
+                                    .stopsNear(near.parameter(), NEAR_METRES, MAX_NEARBY)
                                     .toBoardStops()
                                     .map { NearbyBoardStop(it, it.position.metresTo(at).toInt()) }
                                     .sortedBy { it.metres }
@@ -219,7 +221,7 @@ class DeparturesRepository
             near: LatLon?,
             abroad: Boolean,
         ): List<BoardStop> {
-            val bias = near?.rounded()?.let { "${it.lat},${it.lon}" } ?: CZECHIA_CENTRE
+            val bias = near?.rounded()?.parameter() ?: CZECHIA_CENTRE
             val matches = motis.geocode(text.trim(), appLanguage(), stopsOnly = true, bias)
             // Beside Oběhy, the Czech stops are Oběhy's.
             return mergeDuplicateStops(if (abroad) matches.filter { it.country?.uppercase() != CZECHIA } else matches)
@@ -259,13 +261,7 @@ class DeparturesRepository
         }
     }
 
-/**
- * Oběhy's matches, those serving more kinds of transport first (a station with the stop in front
- * of it counts whole): its search orders by name alone, and a hub is what is usually meant.
- */
-internal fun rankStops(found: ObehyStops): List<BoardStop> {
-    val weight = found.stops.associate { it.locationId to it.allModes().size }
-    return found.toBoardStops().sortedByDescending { weight[it.id] ?: 0 }
-}
+/** As the APIs take a point. */
+private fun LatLon.parameter(): String = "$lat,$lon"
 
 private fun Place.toBoardStop(): BoardStop = BoardStop(BoardSource.Motis, id, name, area, lat, lon, modes)
