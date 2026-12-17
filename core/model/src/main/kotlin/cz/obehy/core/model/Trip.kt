@@ -16,6 +16,16 @@ data class TripStop(
     val flags: Set<CallFlag> = emptySet(),
     /** The vehicle has left it, as Oběhy decides; null where nobody said. */
     val passed: Boolean? = null,
+    /** Where the run goes on as another line, without changing: that line. */
+    val continuesAs: RunLine? = null,
+)
+
+/** A line a run goes on as, for its badge. */
+data class RunLine(
+    val mode: Mode,
+    val name: String,
+    val color: String?,
+    val textColor: String?,
 )
 
 /**
@@ -39,8 +49,10 @@ data class TripDetail(
         reach: Double = BOARD_REACH_M,
     ): TripDetail {
         if (from == null) return this
+        // Never on a part of the run before the trip itself.
         val nearest =
-            stops.indices.minByOrNull { stops[it].call.position?.metresTo(from) ?: Double.MAX_VALUE } ?: return this
+            (boarded ?: stops.indices).minByOrNull { stops[it].call.position?.metresTo(from) ?: Double.MAX_VALUE }
+                ?: return this
         val metres = stops[nearest].call.position?.metresTo(from) ?: return this
         return if (metres <= reach) copy(boarded = nearest..stops.lastIndex) else this
     }

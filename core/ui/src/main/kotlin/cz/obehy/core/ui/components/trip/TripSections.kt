@@ -86,6 +86,7 @@ import cz.obehy.core.ui.R
 import cz.obehy.core.ui.components.CompositionStrip
 import cz.obehy.core.ui.components.InfoChip
 import cz.obehy.core.ui.components.InfoRow
+import cz.obehy.core.ui.components.LineBadge
 import cz.obehy.core.ui.components.PlatformLabel
 import cz.obehy.core.ui.components.RouteMark
 import cz.obehy.core.ui.components.RouteProgress
@@ -422,19 +423,34 @@ private fun ScheduleRow(
             Modifier.weight(1f).padding(start = ObehyTheme.spacing.s, top = gap, bottom = gap),
             horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
         ) {
-            Row(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Text(
-                    call.name,
-                    Modifier.weight(1f, fill = false).semantics { if (passed) stateDescription = spoken },
-                    style = style,
-                    color = if (call.cancelled) MaterialTheme.colorScheme.error else color,
-                    textDecoration = if (call.cancelled) TextDecoration.LineThrough else null,
-                )
-                stop.flags.forEach { FlagIcon(it, spoken = true, Modifier.padding(top = gap / 2)) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        call.name,
+                        Modifier.weight(1f, fill = false).semantics { if (passed) stateDescription = spoken },
+                        style = style,
+                        color = if (call.cancelled) MaterialTheme.colorScheme.error else color,
+                        textDecoration = if (call.cancelled) TextDecoration.LineThrough else null,
+                    )
+                    stop.flags.forEach { FlagIcon(it, spoken = true, Modifier.padding(top = gap / 2)) }
+                }
+                // The run goes on from here as another line, without changing.
+                stop.continuesAs?.let { line ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.trip_continues_as),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LineBadge(line.mode, line.name, line.color, line.textColor)
+                    }
+                }
             }
             if (columns.platform > 0.dp) {
                 Box(Modifier.width(columns.platform), Alignment.TopEnd) {

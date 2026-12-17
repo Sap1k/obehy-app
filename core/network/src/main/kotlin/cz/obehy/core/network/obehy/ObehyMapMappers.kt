@@ -11,6 +11,7 @@ import cz.obehy.core.model.LegEnrichment
 import cz.obehy.core.model.LiveStop
 import cz.obehy.core.model.LiveVehicle
 import cz.obehy.core.model.Mode
+import cz.obehy.core.model.RunLine
 import cz.obehy.core.model.StopBoard
 import cz.obehy.core.model.StopCall
 import cz.obehy.core.model.StopDeparture
@@ -191,9 +192,11 @@ fun ObehyDepartures.toBoard(
  * calls, and what's live. [language] picks the wording of notes and alerts.
  */
 fun ObehyTrip.toTripDetail(language: String): TripDetail {
-    val runCalls = run?.calls?.map { it.call }?.takeIf { it.isNotEmpty() } ?: calls
+    // The whole run, the parts before the trip quiet: it's ridden from its own first stop on.
+    val runCalls = run?.calls?.takeIf { it.isNotEmpty() } ?: calls.map { ObehyRunCall(tripId, null, it) }
+    val own = run?.start?.takeIf { run.calls.isNotEmpty() }?.coerceIn(runCalls.indices) ?: 0
     val stops =
-        runCalls.map { call ->
+        runCalls.map { (_, continuesAs, call) ->
             TripStop(
                 call.toStopCall(),
                 sequence = call.sequence,
@@ -204,6 +207,15 @@ fun ObehyTrip.toTripDetail(language: String): TripDetail {
                         if ("boarding_only" in call.flags) add(CallFlag.BoardingOnly)
                     },
                 passed = call.passed,
+                continuesAs =
+                    continuesAs?.let {
+                        RunLine(
+                            mode = obehyMode(it.mode),
+                            name = it.shortName ?: it.longName.orEmpty(),
+                            color = it.color?.removePrefix("#"),
+                            textColor = it.textColor?.removePrefix("#"),
+                        )
+                    },
             )
         }
     val path =
@@ -212,7 +224,7 @@ fun ObehyTrip.toTripDetail(language: String): TripDetail {
             ?.mapNotNull { pair -> if (pair.size >= 2) LatLon(pair[1], pair[0]) else null }
             ?.takeIf { it.size >= 2 }
             ?: stops.mapNotNull { it.call.position }
-    val first = stops.first().call
+    val first = stops[own].call
     val last = stops.last().call
     val start = requireNotNull(first.departure ?: first.arrival) { "a trip without a first time" }
     val end = requireNotNull(last.arrival ?: last.departure) { "a trip without a last time" }
@@ -236,12 +248,13 @@ fun ObehyTrip.toTripDetail(language: String): TripDetail {
             accessible = null,
             cancelled = realtime?.lifecycle == CANCELLED,
             tripId = null,
-            intermediateStops = stops.drop(1).dropLast(1).map { it.call },
+            intermediateStops = stops.drop(own + 1).dropLast(1).map { it.call },
             path = path,
             enrichment = LegEnrichment.Resolved(tripId, serviceDate),
             tripShortName = tripShortName,
         )
-    return TripDetail(ride, stops, boarded = null, info = toTripInfo(language))
+    val boarded = if (own > 0) own..stops.lastIndex else null
+    return TripDetail(ride, stops, boarded, info = toTripInfo(language))
 }
 
 private fun TripCall.toStopCall(): StopCall {

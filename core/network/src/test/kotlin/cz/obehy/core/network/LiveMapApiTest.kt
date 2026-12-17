@@ -2,10 +2,12 @@ package cz.obehy.core.network
 
 import cz.obehy.core.model.HitKind
 import cz.obehy.core.model.Mode
+import cz.obehy.core.model.RunLine
 import cz.obehy.core.model.TripRef
 import cz.obehy.core.network.motis.MotisApi
 import cz.obehy.core.network.motis.toDepartures
 import cz.obehy.core.network.motis.toSegment
+import cz.obehy.core.network.obehy.Line
 import cz.obehy.core.network.obehy.ObehyApi
 import cz.obehy.core.network.obehy.toBoard
 import cz.obehy.core.network.obehy.toHits
@@ -133,6 +135,33 @@ class LiveMapApiTest {
                     ?.delayMinutes,
             )
             assertEquals("czptt:trip:Pa%3A0054%3AKT----21347A%3A00%3A2026:1", detail.info?.tripId)
+        }
+
+    @Test
+    fun `a trip opened on a later part of its run is ridden from its own first stop`() =
+        runTest {
+            val trip =
+                obehy("obehy/trip-train-run.json").trip(
+                    "czptt:trip:Pa%3A0054%3AKT----21347A%3A00%3A2026:1",
+                    "2026-11-20",
+                    listOf("shape", "run"),
+                )
+            // As if the API had sent the part before it too: the trip starts at the fourth call,
+            // where the run goes on as another line.
+            val run = requireNotNull(trip.run)
+            val line = Line("jdf:route:1", shortName = "R21", mode = "rail", color = "#1c1745")
+            val calls = run.calls.mapIndexed { i, c -> if (i == 3) c.copy(continuesAs = line) else c }
+            val detail = trip.copy(run = run.copy(calls = calls, start = 3)).toTripDetail("cs")
+
+            assertEquals(10, detail.stops.size)
+            assertEquals(3..9, detail.boarded)
+            assertEquals(detail.stops[3].call, detail.ride.from)
+            assertEquals(5, detail.ride.intermediateStops.size)
+            assertEquals(RunLine(Mode.RegionalRail, "R21", "1c1745", null), detail.stops[3].continuesAs)
+            assertNull(detail.stops[4].continuesAs)
+            // A board's stop is looked for from the trip's own first stop on.
+            val earlier = requireNotNull(detail.stops[1].call.position)
+            assertEquals(3..9, detail.boardingAt(earlier, reach = Double.MAX_VALUE).boarded)
         }
 
     @Test

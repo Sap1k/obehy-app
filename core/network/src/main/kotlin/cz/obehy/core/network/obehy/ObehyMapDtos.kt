@@ -143,10 +143,15 @@ data class ObehyLineString(
     val coordinates: List<List<Double>> = emptyList(),
 )
 
-/** A rail run from this trip on: its calls, the later parts' merged in. */
+/**
+ * The run a trip is part of: the trips ridden through without changing (in-seat transfers, a train
+ * path's parts), before and after it, as one list of calls.
+ */
 @Serializable
 data class ObehyRun(
     val calls: List<ObehyRunCall> = emptyList(),
+    /** Index of the trip's own first call: the previous part's last where the two meet. */
+    val start: Int = 0,
     /** Index of the first call not passed. */
     val next: Int? = null,
 )
@@ -155,7 +160,7 @@ data class ObehyRun(
 data class ObehyRunCall(
     /** The part the call is of. */
     val tripId: String,
-    /** On the first call of a later part on another line: the line it goes on as. */
+    /** On the first call of a part on another line than the part before: the line it goes on as. */
     val continuesAs: Line? = null,
     val call: TripCall,
 )

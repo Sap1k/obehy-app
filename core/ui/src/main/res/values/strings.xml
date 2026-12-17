@@ -43,6 +43,7 @@
     <string name="trip_schedule">Schedule</string>
     <string name="trip_position_from">Position from %s</string>
     <string name="trip_further_stops">Continues via</string>
+    <string name="trip_continues_as">Continues as</string>
     <string name="trip_vehicle">Vehicle</string>
     <string name="trip_train_order">Train order</string>
     <string name="trip_direction">Direction of travel</string>

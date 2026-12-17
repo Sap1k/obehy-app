@@ -193,7 +193,7 @@ data class ObehyTrip(
     val alerts: List<Alert> = emptyList(),
     /** Index in [calls] of the first not passed. */
     val nextCall: Int? = null,
-    /** With `include=run`: the rail run from this trip on. */
+    /** With `include=run`: the run the trip is part of, the parts before and after it included. */
     val run: ObehyRun? = null,
     /** With `include=shape`: its path, when the release has one. */
     val shape: ObehyLineString? = null,

@@ -42,6 +42,7 @@
     <string name="trip_schedule">Jízdní řád</string>
     <string name="trip_position_from">Poloha od: %s</string>
     <string name="trip_further_stops">Dále přes zastávky</string>
+    <string name="trip_continues_as">Dále jako</string>
     <string name="trip_vehicle">Vozidlo</string>
     <string name="trip_train_order">Řazení vlaku</string>
     <string name="trip_direction">Směr jízdy</string>
