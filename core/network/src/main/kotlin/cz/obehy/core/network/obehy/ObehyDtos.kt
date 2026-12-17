@@ -181,6 +181,8 @@ data class ObehyTrip(
     val tripId: String,
     val serviceDate: String,
     val line: Line? = null,
+    /** Who runs it. */
+    val agency: String? = null,
     /** The train number (Os 6819). */
     val tripShortName: String? = null,
     val headsign: String? = null,

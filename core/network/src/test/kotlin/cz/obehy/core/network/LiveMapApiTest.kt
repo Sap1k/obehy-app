@@ -126,6 +126,9 @@ class LiveMapApiTest {
             assertEquals(10, detail.stops.size)
             assertEquals("Ex3", detail.ride.line)
             assertEquals("rj 52", detail.ride.tripShortName)
+            // Named as search names it, and by whom it's run.
+            assertEquals("Ex3 (rj 52)", detail.ride.name)
+            assertEquals("České dráhy, a.s.", detail.ride.agency)
             assertTrue(detail.ride.path.size >= 2)
             assertEquals(9, detail.stops.indexOfFirst { it.passed == false })
             assertEquals(

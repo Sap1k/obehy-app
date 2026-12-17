@@ -230,7 +230,13 @@ fun ObehyTrip.toTripDetail(language: String): TripDetail {
     val end = requireNotNull(last.arrival ?: last.departure) { "a trip without a last time" }
     // A train's number; other trips' are only the timetable's internal ones.
     val number = tripShortName?.takeIf { it != line?.shortName && (line == null || line.mode == "rail") }
-    val name = listOfNotNull(line?.shortName, number).joinToString(" ")
+    // As search names it: `U3 (Os 16923)`.
+    val name =
+        when {
+            line?.shortName == null -> number.orEmpty()
+            number == null -> line.shortName
+            else -> "${line.shortName} ($number)"
+        }
     val ride =
         Leg.Transit(
             mode = obehyMode(line?.mode),
@@ -241,7 +247,7 @@ fun ObehyTrip.toTripDetail(language: String): TripDetail {
             name = name.ifEmpty { headsign.orEmpty() },
             line = line?.shortName ?: tripShortName,
             headsign = headsign,
-            agency = null,
+            agency = agency,
             // Without the "#", as a ride's colours are everywhere else.
             color = line?.color?.removePrefix("#"),
             textColor = line?.textColor?.removePrefix("#"),
