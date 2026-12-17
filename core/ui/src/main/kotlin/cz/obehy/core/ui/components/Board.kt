@@ -143,11 +143,11 @@ fun ModeSigns(
 }
 
 /**
- * One row on two lines: its line, in a column [lineWidth] wide, then → where it goes (an arrival:
- * where from), across the whole row; under that its platform, its train number, whether it's
- * step-free and by what stops it goes, and at the end
- * when, large, after the timetable time struck through when it has moved. Within a quarter of an
- * hour of [now] it counts down instead of giving the clock.
+ * One row: its line, in a column [lineWidth] wide, then → where it goes (an arrival: where from),
+ * then when, large, after the timetable time struck through when it has moved; within a quarter of
+ * an hour of [now] it counts down instead of giving the clock. Under where it goes, on lines of
+ * their own when it has them: its platform, train number and whether it's step-free, then by what
+ * stops it goes.
  */
 @Composable
 fun DepartureRow(
@@ -160,22 +160,26 @@ fun DepartureRow(
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val minutes = Duration.between(now, departure.time.expected).toMinutes()
     val soon = !departure.cancelled && minutes < SOON_MINUTES
-    Row(
+    Column(
         modifier.fillMaxWidth().padding(horizontal = spacing.m, vertical = spacing.m),
-        horizontalArrangement = Arrangement.spacedBy(spacing.m),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        Box(Modifier.width(lineWidth)) {
-            LineBadge(
-                departure.mode,
-                departure.line.orEmpty(),
-                departure.color,
-                departure.textColor,
-                cancelled = departure.cancelled,
-            )
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        // The line, where it goes and when, level on one line.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(lineWidth)) {
+                LineBadge(
+                    departure.mode,
+                    departure.line.orEmpty(),
+                    departure.color,
+                    departure.textColor,
+                    cancelled = departure.cancelled,
+                )
+            }
             Row(
+                Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -196,56 +200,57 @@ fun DepartureRow(
                     textDecoration = if (departure.cancelled) TextDecoration.LineThrough else null,
                 )
             }
-            // Under where it goes, which has the whole width: its platform and the rest, then when,
-            // on one line so every row keeps its height (the timetable time struck through when it
-            // has moved, then the countdown or clock).
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    departure.platform?.let { PlatformLabel(it, changed = false) }
-                    departure.number?.let {
-                        Text(it, style = MaterialTheme.typography.labelMedium, color = quiet, maxLines = 1)
-                    }
-                    if (departure.stepFree) LowFloorIcon()
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                    if (!departure.cancelled) PlannedTime(departure.time, Modifier.alignByBaseline())
-                    Text(
-                        when {
-                            departure.cancelled -> stringResource(R.string.board_cancelled)
-                            minutes <= 0 -> stringResource(R.string.board_departure_now)
-                            soon -> stringResource(R.string.board_departure_in, minutes)
-                            else -> departure.time.expected.clock()
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                if (!departure.cancelled) PlannedTime(departure.time, Modifier.alignByBaseline())
+                Text(
+                    when {
+                        departure.cancelled -> stringResource(R.string.board_cancelled)
+                        minutes <= 0 -> stringResource(R.string.board_departure_now)
+                        soon -> stringResource(R.string.board_departure_in, minutes)
+                        else -> departure.time.expected.clock()
+                    },
+                    Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.titleMedium,
+                    // Its tone, as on the web's boards; the timetable's own time stays plain.
+                    color =
+                        if (departure.time.realtime || departure.cancelled) {
+                            PunctualityTone.of(departure.time.delayMinutes, departure.cancelled).text
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
                         },
-                        Modifier.alignByBaseline(),
-                        style = MaterialTheme.typography.titleMedium,
-                        // Its tone, as on the web's boards; the timetable's own time stays plain.
-                        color =
-                            if (departure.time.realtime || departure.cancelled) {
-                                PunctualityTone.of(departure.time.delayMinutes, departure.cancelled).text
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
+                    maxLines = 1,
+                )
+            }
+        }
+        // Under where it goes: what else there is to say of it, then where it goes by (short as
+        // Oběhy names them), each line only when it has something.
+        val facts = departure.platform != null || departure.number != null || departure.stepFree
+        if (facts || departure.via.isNotEmpty()) {
+            Column(
+                Modifier.padding(start = lineWidth + spacing.m),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                if (facts) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        departure.platform?.let { PlatformLabel(it, changed = false) }
+                        departure.number?.let {
+                            Text(it, style = MaterialTheme.typography.labelMedium, color = quiet, maxLines = 1)
+                        }
+                        if (departure.stepFree) LowFloorIcon()
+                    }
+                }
+                if (departure.via.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.board_via, departure.via.joinToString(" – ")),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = quiet,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            // Where it goes by, short as Oběhy names them: a line of its own, as long as the row.
-            if (departure.via.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.board_via, departure.via.joinToString(" – ")),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = quiet,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }
