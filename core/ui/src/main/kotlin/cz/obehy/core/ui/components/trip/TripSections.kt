@@ -150,7 +150,6 @@ fun Schedule(
     cycling: IntRange = IntRange.EMPTY,
     rowModifier: (Int) -> Modifier = { Modifier },
 ) {
-    val ride = RouteStroke(routeLineColor(trip.ride.color))
     val quiet = quietStroke()
     val times = trip.stops.indices.mapNotNull(trip::timeAt)
     val columns =
@@ -164,8 +163,19 @@ fun Schedule(
                 ).value,
         )
     val span = trip.boarded ?: trip.stops.indices
+    // The line in each stop's colour, and the line's on from it: the trip's own, then a later
+    // part's from the stop it goes on as that part from.
+    val lines =
+        buildList {
+            var line = trip.ride.color
+            trip.stops.forEachIndexed { index, stop ->
+                if (index > span.first) stop.continuesAs?.let { line = it.color }
+                add(line)
+            }
+        }
+    val strokes = lines.map { RouteStroke(routeLineColor(it)) }
 
-    fun stroke(index: Int) = if (index in span && index + 1 in span) ride else quiet
+    fun stroke(index: Int) = if (index in span && index + 1 in span) strokes[index] else quiet
 
     val clock = rememberSmoothNow()
     val now = remember(clock) { { clock.value } }
@@ -211,7 +221,7 @@ fun Schedule(
                         ridden = index in span,
                         above = if (index > 0) stroke(index - 1) else null,
                         below = if (index < trip.stops.lastIndex) stroke(index) else null,
-                        markStroke = if (index in span) ride else quiet,
+                        markStroke = if (index in span) strokes[index] else quiet,
                         columns = columns,
                         progress = spans.getOrNull(index)?.let { RouteProgress(it, now, here) },
                     )
@@ -293,7 +303,7 @@ fun Schedule(
                                 ridden = index in span,
                                 above = null,
                                 below = null,
-                                markStroke = if (index in span) ride else quiet,
+                                markStroke = if (index in span) strokes[index] else quiet,
                                 columns = columns,
                             )
                         }
