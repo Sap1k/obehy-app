@@ -214,15 +214,6 @@ fun DepartureRow(
                         Text(it, style = MaterialTheme.typography.labelMedium, color = quiet, maxLines = 1)
                     }
                     if (departure.stepFree) LowFloorIcon()
-                    if (departure.via.isNotEmpty()) {
-                        Text(
-                            stringResource(R.string.board_via, departure.via.joinToString(" – ")),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = quiet,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     if (!departure.cancelled) PlannedTime(departure.time, Modifier.alignByBaseline())
@@ -245,6 +236,16 @@ fun DepartureRow(
                         maxLines = 1,
                     )
                 }
+            }
+            // Where it goes by, short as Oběhy names them: a line of its own, as long as the row.
+            if (departure.via.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.board_via, departure.via.joinToString(" – ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = quiet,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
