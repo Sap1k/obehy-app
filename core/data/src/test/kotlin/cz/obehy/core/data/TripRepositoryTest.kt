@@ -61,6 +61,8 @@ class TripRepositoryTest {
     private val settings = SettingsRepository(prefs)
     private val asked = mutableListOf<String>()
     private var obehyWorks = true
+    private var motisTrip = MOTIS_TRIP
+    private var obehyTrip = OBEHY_TRIP
     private var historyStatus = HttpStatusCode.OK
 
     private val repository =
@@ -69,7 +71,7 @@ class TripRepositoryTest {
                 apiClient(
                     MockEngine { request ->
                         asked += request.url.encodedPath
-                        respond(MOTIS_TRIP, HttpStatusCode.OK, JSON)
+                        respond(motisTrip, HttpStatusCode.OK, JSON)
                     },
                     MotisJson,
                     "test",
@@ -94,7 +96,7 @@ class TripRepositoryTest {
                             }
 
                             else -> {
-                                respond(OBEHY_TRIP, HttpStatusCode.OK, JSON)
+                                respond(obehyTrip, HttpStatusCode.OK, JSON)
                             }
                         }
                     },
@@ -193,6 +195,27 @@ class TripRepositoryTest {
             assertEquals(1..2, fresh.boarded)
             assertEquals("ob", fresh.info!!.boardingLocationId)
             assertFalse(asked.any { it.endsWith("enrich") })
+        }
+
+    @Test
+    fun `a refresh shows the platform the station board shows now, also where MOTIS moved the stop`() =
+        runTest {
+            settings.setMode(AppMode.Obehy)
+            val trip = load("b", "c")
+            assertNull(trip.stops[1].call.platformName)
+
+            motisTrip = MOTIS_TRIP.replace(""""stopId":"b"""", """"stopId":"b:board:2:3"""")
+            obehyTrip =
+                OBEHY_TRIP.replace(
+                    """"name":"b",""",
+                    """"name":"b","platform":"1/1","live_platform":"2/3","live_sector":"J",""",
+                )
+            val fresh = repository.refresh(trip, "m").getOrThrow()
+
+            assertEquals(20, fresh.stops[1].sequence)
+            assertEquals("2/3J", fresh.stops[1].call.platformName)
+            assertTrue(fresh.stops[1].call.trackChanged)
+            assertNull(fresh.stops[2].call.platformName)
         }
 
     @Test

@@ -140,6 +140,9 @@ data class TripCall(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val platform: String? = null,
+    /** What the station board shows now, written as [platform] is; null when none has shown one. */
+    val livePlatform: String? = null,
+    val liveSector: String? = null,
     val scheduledArrival: String? = null,
     val scheduledDeparture: String? = null,
     val estimatedArrival: String? = null,

@@ -235,7 +235,7 @@ fun DepartureRow(
                         horizontalArrangement = Arrangement.spacedBy(spacing.s),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        departure.platform?.let { PlatformLabel(it, changed = false) }
+                        departure.platformName?.let { PlatformLabel(it, departure.platformChanged) }
                         departure.number?.let {
                             Text(it, style = MaterialTheme.typography.labelMedium, color = quiet, maxLines = 1)
                         }

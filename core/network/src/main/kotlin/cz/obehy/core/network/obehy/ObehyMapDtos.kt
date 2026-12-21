@@ -132,6 +132,9 @@ data class ObehyDeparture(
     /** scheduled, predicted, actual, inferred, no_realtime or cancelled. */
     val status: String,
     val platform: String? = null,
+    /** What the station board shows now, written as [platform] is; null when none has shown one. */
+    val livePlatform: String? = null,
+    val liveSector: String? = null,
     /** accessible, booking or partly; null: not step-free or not known. */
     val stepFree: String? = null,
 )

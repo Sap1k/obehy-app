@@ -171,7 +171,9 @@ fun ObehyDepartures.toBoard(
                     time = TimePoint(scheduled, row.estimated?.let(::instant) ?: scheduled, realtime = live),
                     late = lateBand(row.punctuality),
                     cancelled = row.punctuality == CANCELLED || row.status == CANCELLED,
-                    platform = row.platform,
+                    platform = row.livePlatform ?: row.platform,
+                    scheduledPlatform = row.platform,
+                    sector = row.liveSector,
                     // A train's number; other trips' are only the timetable's internal ones.
                     number = row.tripShortName?.takeIf { row.line.mode == "rail" && it != row.line.shortName },
                     stepFree = row.stepFree == STEP_FREE,
@@ -270,8 +272,9 @@ private fun TripCall.toStopCall(): StopCall {
         stopId = locationId,
         arrival = point(scheduledArrival, estimatedArrival, live),
         departure = point(scheduledDeparture, estimatedDeparture, live),
-        track = platform,
+        track = livePlatform ?: platform,
         scheduledTrack = platform,
+        sector = liveSector,
         cancelled = status == CANCELLED || punctuality == CANCELLED,
         position = if (latitude != null && longitude != null) LatLon(latitude, longitude) else null,
     )

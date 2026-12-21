@@ -80,8 +80,13 @@ data class StopCall(
     /** The timetable lets nobody on, or nobody off, here. */
     val noBoarding: Boolean = false,
     val noAlighting: Boolean = false,
+    /** The part of [track] the train stops in, when a station board says it. */
+    val sector: String? = null,
 ) {
-    val trackChanged: Boolean get() = track != null && scheduledTrack != null && track != scheduledTrack
+    val trackChanged: Boolean get() = platformChanged(planned = scheduledTrack, now = track)
+
+    /** [track] as shown: with its [sector]. */
+    val platformName: String? get() = platformName(track, sector)
 
     /** This stop as a place to search from; null when it isn't known where it is. */
     fun toPlace(): Place? =

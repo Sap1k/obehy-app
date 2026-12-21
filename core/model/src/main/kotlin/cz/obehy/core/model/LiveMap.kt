@@ -132,6 +132,7 @@ data class StopDeparture(
     val time: TimePoint,
     val late: Boolean,
     val cancelled: Boolean,
+    /** The platform or stand, as expected now; [scheduledPlatform] as planned. */
     val platform: String?,
     /** Where an arrival comes from, where its source says. */
     val origin: String? = null,
@@ -143,7 +144,15 @@ data class StopDeparture(
     val stepFree: Boolean = false,
     /** What tells this row from every other on its board, also after a refresh; empty when its source gives none. */
     val key: String = "",
-)
+    val scheduledPlatform: String? = null,
+    /** The part of [platform] the train stops in, when a station board says it. */
+    val sector: String? = null,
+) {
+    val platformChanged: Boolean get() = platformChanged(planned = scheduledPlatform, now = platform)
+
+    /** [platform] as shown: with its [sector]. */
+    val platformName: String? get() = platformName(platform, sector)
+}
 
 /** Which way a board looks: what leaves a stop, or what gets there. */
 enum class BoardSide { Departures, Arrivals }

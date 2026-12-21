@@ -9,6 +9,7 @@ import cz.obehy.core.network.motis.toDepartures
 import cz.obehy.core.network.motis.toSegment
 import cz.obehy.core.network.obehy.Line
 import cz.obehy.core.network.obehy.ObehyApi
+import cz.obehy.core.network.obehy.ObehyDepartures
 import cz.obehy.core.network.obehy.toBoard
 import cz.obehy.core.network.obehy.toHits
 import cz.obehy.core.network.obehy.toLiveStops
@@ -109,6 +110,32 @@ class LiveMapApiTest {
             assertTrue(first.trip is TripRef.Obehy)
             assertFalse(board.departures[2].late)
         }
+
+    @Test
+    fun `a board row has the station board's platform, and says when it changed`() {
+        fun row(platforms: String) =
+            ObehyJson
+                .decodeFromString<ObehyDepartures>(
+                    """{"generated_at":"2026-12-21T10:58:00+01:00","stop":{"location_id":"s","name":"S",
+                    "kind":"stop_place"},"departures":[{"trip_id":"t","service_date":"2026-12-21",
+                    "line":{"route_id":"r","mode":"rail"},"scheduled":"2026-12-21T11:00:00+01:00","status":"scheduled",$platforms}]}""",
+                ).toBoard("cs")
+                .departures
+                .single()
+
+        val same = row(""""platform":"2/3","live_platform":"2/3","live_sector":"J"""")
+        assertEquals("2/3J", same.platformName)
+        // Picked from by the platform alone.
+        assertEquals("2/3", same.platform)
+        assertFalse(same.platformChanged)
+
+        val moved = row(""""platform":"2/3","live_platform":"1/1","live_sector":null""")
+        assertEquals("1/1", moved.platformName)
+        assertTrue(moved.platformChanged)
+
+        assertEquals("2/3", row(""""platform":"2/3"""").platformName)
+        assertFalse(row(""""platform":null,"live_platform":"4"""").platformChanged)
+    }
 
     @Test
     fun `a trip opened from a vehicle stands on Oběhy alone`() =

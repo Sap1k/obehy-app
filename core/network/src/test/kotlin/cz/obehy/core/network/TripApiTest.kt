@@ -95,6 +95,34 @@ class TripApiTest {
         }
 
     @Test
+    fun `a station board's platform is shown over MOTIS's, with its sector`() =
+        runTest {
+            val ride = motis().trip(motisTripId, "cs").toTrip(motisTripId)!!
+            val stops =
+                TripDetail.stopsOf(ride).map {
+                    it.copy(call = it.call.copy(track = "2/3", scheduledTrack = "2/3"))
+                }
+            val trip = obehy("obehy/trip-czptt.json").trip(tripId, "2026-11-04")
+            val shown = mapOf(5 to ("1/1" to null), 115 to ("2/3" to "J"))
+            val live =
+                trip.copy(
+                    calls =
+                        trip.calls.map { call ->
+                            val (platform, sector) = shown[call.sequence] ?: return@map call
+                            call.copy(livePlatform = platform, liveSector = sector)
+                        },
+                )
+
+            val added = live.addedTo(stops, listOf(5) + List(stops.size - 2) { null } + listOf(115)).map { it.call }
+
+            assertEquals("1/1", added.first().platformName)
+            assertTrue(added.first().trackChanged)
+            assertEquals("2/3J", added.last().platformName)
+            assertFalse(added.last().trackChanged)
+            assertEquals(stops[1].call, added[1])
+        }
+
+    @Test
     fun `a MOTIS ride says what it can itself`() =
         runTest {
             val ride = motis().trip(motisTripId, "cs").toTrip(motisTripId)!!

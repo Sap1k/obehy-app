@@ -15,6 +15,7 @@ import cz.obehy.core.network.obehy.EnrichOutcome
 import cz.obehy.core.network.obehy.EnrichedLeg
 import cz.obehy.core.network.obehy.ObehyApi
 import cz.obehy.core.network.obehy.addedTo
+import cz.obehy.core.network.obehy.boardPlatforms
 import cz.obehy.core.network.obehy.toDomain
 import cz.obehy.core.network.obehy.toTripDetail
 import cz.obehy.core.network.obehy.toTripInfo
@@ -129,13 +130,13 @@ class TripRepository
             runCatching {
                 withContext(computation) {
                     val ride = ride(motisTripId)
-                    val stops = TripDetail.stopsOf(ride)
+                    // Which Oběhy call each stop is was settled when the trip opened.
+                    val stops = TripDetail.stopsOf(ride).keepingFrom(trip)
                     val info = trip.info
                     val fresh = info?.let { runCatching { obehy.trip(it.tripId, it.serviceDate) }.getOrNull() }
                     trip.copy(
                         ride = trip.ride.copy(cancelled = ride.cancelled, alerts = ride.alerts),
-                        // Which Oběhy call each stop is was settled when the trip opened.
-                        stops = stops.map { it.keepingFrom(trip) },
+                        stops = fresh?.boardPlatforms(stops) ?: stops,
                         info =
                             fresh?.toTripInfo(appLanguage())?.copy(
                                 boardingLocationId = info.boardingLocationId,
@@ -146,11 +147,18 @@ class TripRepository
                 }
             }
 
-        /** This stop with what [trip]'s stop of the same place already had from Oběhy. */
-        private fun TripStop.keepingFrom(trip: TripDetail): TripStop {
-            val old = trip.stops.firstOrNull { it.call.stopId == call.stopId } ?: return this
-            return copy(sequence = old.sequence, flags = flags + old.flags)
-        }
+        /**
+         * These stops with what [trip]'s stops of the same places already had from Oběhy. A platform
+         * change gives a stop another ID, so then its place in the trip and its name tell.
+         */
+        private fun List<TripStop>.keepingFrom(trip: TripDetail): List<TripStop> =
+            mapIndexed { n, stop ->
+                val old =
+                    trip.stops.firstOrNull { it.call.stopId == stop.call.stopId }
+                        ?: trip.stops.getOrNull(n)?.takeIf { size == trip.stops.size && it.call.name == stop.call.name }
+                        ?: return@mapIndexed stop
+                stop.copy(sequence = old.sequence, flags = stop.flags + old.flags)
+            }
 
         /**
          * A trip opened on the live map, by the reference its source gave: an Oběhy trip from Oběhy

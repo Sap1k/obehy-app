@@ -158,7 +158,7 @@ fun Schedule(
             // Eased open when platforms arrive later than the rest, rather than every name jumping aside.
             platform =
                 animateDpAsState(
-                    rememberPlatformWidth(trip.stops.mapNotNull { it.call.track }),
+                    rememberPlatformWidth(trip.stops.mapNotNull { it.call.platformName }),
                     MaterialTheme.motionScheme.defaultSpatialSpec(),
                 ).value,
         )
@@ -464,7 +464,7 @@ private fun ScheduleRow(
             }
             if (columns.platform > 0.dp) {
                 Box(Modifier.width(columns.platform), Alignment.TopEnd) {
-                    call.track?.let { PlatformLabel(it, call.trackChanged) }
+                    call.platformName?.let { PlatformLabel(it, call.trackChanged) }
                 }
             }
         }

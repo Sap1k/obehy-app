@@ -27,18 +27,35 @@ import java.time.OffsetDateTime
 
 /**
  * [stops] with what only Oběhy knows about each: its place in Oběhy's timetable, for the train's
- * composition, and the request stops MOTIS can't say. [sequences] are the Oběhy API's answer of
- * which call each stop is (by stop key, `EnrichedLeg.stopSequences`); a stop without one stays as it is.
+ * composition, the request stops MOTIS can't say and the station boards' platforms. [sequences] are
+ * the Oběhy API's answer of which call each stop is (by stop key, `EnrichedLeg.stopSequences`); a stop
+ * without one stays as it is.
  */
 fun ObehyTrip.addedTo(
     stops: List<TripStop>,
     sequences: List<Int?>,
 ): List<TripStop> {
     val bySequence = calls.associateBy { it.sequence }
-    return stops.mapIndexed { n, stop ->
-        val call = sequences.getOrNull(n)?.let(bySequence::get) ?: return@mapIndexed stop
-        val request = if ("request_stop" in call.flags) setOf(CallFlag.RequestStop) else emptySet()
-        stop.copy(sequence = call.sequence, flags = stop.flags + request)
+    val placed =
+        stops.mapIndexed { n, stop ->
+            val call = sequences.getOrNull(n)?.let(bySequence::get) ?: return@mapIndexed stop
+            val request = if ("request_stop" in call.flags) setOf(CallFlag.RequestStop) else emptySet()
+            stop.copy(sequence = call.sequence, flags = stop.flags + request)
+        }
+    return boardPlatforms(placed)
+}
+
+/**
+ * [stops], already placed in this trip ([addedTo]), with the platforms station boards show now: MOTIS
+ * has no sectors, and can't say a platform its feed has no stop for.
+ */
+fun ObehyTrip.boardPlatforms(stops: List<TripStop>): List<TripStop> {
+    val bySequence = calls.associateBy { it.sequence }
+    return stops.map { stop ->
+        val shown = stop.sequence?.let(bySequence::get)
+        val platform = shown?.livePlatform ?: return@map stop
+        val planned = stop.call.scheduledTrack ?: shown.platform
+        stop.copy(call = stop.call.copy(track = platform, scheduledTrack = planned, sector = shown.liveSector))
     }
 }
 
