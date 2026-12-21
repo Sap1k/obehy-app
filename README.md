@@ -35,3 +35,14 @@ JDK 21+ (Android Studio's bundled Java works) and the Android SDK (platform 37).
 ./gradlew spotlessCheck
 ./gradlew testDebugUnitTest :core:model:test :core:network:test :lint-rules:test lintDebug assembleDebug
 ```
+
+## Licence
+
+Oběhy for Android is free software under the [GNU General Public License](LICENSE), version 3 only
+(`GPL-3.0-only`).
+
+You're welcome to fork and rebrand this. The Oběhy name, logo and symbol are not covered by the
+licence, so please use your own.
+
+Other people's work in the app (logos, the font, libraries) stays under its own licence; the app
+lists it under About. The names and logos of the data's sources belong to their owners.

@@ -207,7 +207,7 @@ fun ObehyShell(
                     ride.tripId?.let { nav.navigateToTrip(TripRoute(it, ride.name, ride.from.stopId, ride.to.stopId)) }
                 }
                 tripScreen(nav)
-                settingsScreen()
+                settingsScreen(nav, R.raw.aboutlibraries)
                 departuresScreen(nav) { trip, title, from -> nav.navigateToTrip(TripRoute.of(trip, title, from)) }
                 mapScreen()
             }

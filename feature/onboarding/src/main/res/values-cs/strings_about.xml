@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">O aplikaci</string>
+    <string name="about_body">Otevřený a moderní vyhledávač spojení postavený na otevřených datech. Bez reklam a s respektem k vašemu soukromí.</string>
+    <string name="about_version">Verze %1$s</string>
+    <string name="about_contact">Napište nám</string>
+    <string name="about_code">Zdrojový kód</string>
+    <string name="sources_title">Zdroje</string>
+    <string name="sources_national">Celostátní jízdní řády</string>
+    <string name="sources_regional">Podrobnější data z krajů a Německa</string>
+    <string name="sources_licence">Data upravujeme. Licence</string>
+    <string name="sources_abroad">Cesty do zahraničí</string>
+    <string name="sources_maps">Mapa</string>
+    <string name="source_md">Ministerstvo dopravy</string>
+    <string name="about_joke">Otevřená data způsobí kolaps, tvrdila firma, která se s ním rýmuje.</string>
+    <string name="licences_title">Licence</string>
+    <string name="licences_bundled">V aplikaci</string>
+    <string name="licences_libraries">Knihovny</string>
+    <string name="licences_font">Písmo Manrope</string>
+    <string name="licences_logo">Logo Transitous</string>
+    <string name="licences_logo_author">Mathis Brüchert, upraveno</string>
+    <string name="licences_renderer">Vykreslování mapy</string>
+</resources>

@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.obehy.android.compose)
     alias(libs.plugins.obehy.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.about.libraries)
 }
 
 android {
@@ -36,6 +37,67 @@ android {
             isProfileable = true
         }
     }
+}
+
+// The libraries' licences for the About screen (R.raw.aboutlibraries). A licence not listed here fails
+// the build: all but Apache's need their own notice in feature/onboarding's assets/licences.
+aboutLibraries {
+    offlineMode = true
+    license {
+        strictMode = com.mikepenz.aboutlibraries.plugin.StrictMode.FAIL
+        allowedLicenses.add("Apache-2.0")
+        allowedLicensesMap =
+            mapOf(
+                "BSD-2-Clause" to listOf("org.maplibre.nativeffi"),
+                "BSD-3-Clause" to listOf("org.maplibre.compose", "androidx.datastore"),
+                "MIT" to listOf("org.maplibre.spatialk", "org.slf4j"),
+                // Offers Apache's as well, which is the one we take. The plugin has no better name for these two.
+                "db199403a2b13a9b762a9bf2bca5b8c6" to listOf("org.bytedeco"),
+                "074cc43976712959e080ddcdfc85831f" to listOf("org.bytedeco"),
+            )
+    }
+}
+
+/** What the native map renderer is built from: its notices stay in its AAR, so they are copied to the assets. */
+abstract class RendererNotices : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val artifacts: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @get:Inject
+    abstract val archives: ArchiveOperations
+
+    @TaskAction
+    fun collect() {
+        val notices =
+            artifacts.files
+                .flatMap { archives.zipTree(it).matching { include("META-INF/licenses/maplibre-native-c/*") }.files }
+                // The C++ runtime's half a megabyte covers the whole NDK; its own licence waives it for binaries.
+                .filter { it.name != "cxx-runtime.txt" }
+                .sortedBy { it.name }
+        check(notices.isNotEmpty()) { "The map renderer's AAR has no notices any more" }
+        assets.file("licences/maplibre-native.txt").get().asFile.run {
+            parentFile.mkdirs()
+            writeText(notices.joinToString("\n\n") { "${it.nameWithoutExtension}\n\n${it.readText()}" })
+        }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val notices =
+        tasks.register<RendererNotices>("${variant.name}RendererNotices") {
+            artifacts.from(
+                variant.runtimeConfiguration.incoming
+                    .artifactView {
+                        attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "aar")
+                        componentFilter { "maplibre-native-ffi-runtime" in it.displayName }
+                    }.files,
+            )
+        }
+    variant.sources.assets?.addGeneratedSourceDirectory(notices, RendererNotices::assets)
 }
 
 dependencies {

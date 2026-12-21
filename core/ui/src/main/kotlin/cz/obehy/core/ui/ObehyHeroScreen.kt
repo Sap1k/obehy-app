@@ -178,12 +178,8 @@ fun ObehyHeroScreen(
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
-                // Left of the map's own credits button, which takes that corner.
                 Row(
-                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(
-                        top = ObehyTheme.spacing.s,
-                        end = ObehyTheme.spacing.s + ObehyTheme.sizes.iconBadge,
-                    ),
+                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(ObehyTheme.spacing.s),
                     content = actions,
                 )
             }

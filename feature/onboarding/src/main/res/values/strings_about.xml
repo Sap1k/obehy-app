@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">About</string>
+    <string name="about_body">An open, modern journey planner built on open data. No ads, and it respects your privacy.</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_contact">Write to us</string>
+    <string name="about_code">Source code</string>
+    <string name="sources_title">Sources</string>
+    <string name="sources_national">National timetables</string>
+    <string name="sources_regional">More detail from Czech regions and Germany</string>
+    <string name="sources_licence">We modify the data. Licence:</string>
+    <string name="sources_cc_by" translatable="false">CC BY 4.0</string>
+    <string name="sources_abroad">Journeys abroad</string>
+    <string name="sources_maps">Map</string>
+    <string name="source_md">Ministry of Transport</string>
+    <string name="source_sz" translatable="false">Správa železnic</string>
+    <string name="source_pid" translatable="false">PID</string>
+    <string name="source_idsjmk" translatable="false">IDS JMK</string>
+    <string name="source_delfi" translatable="false">DELFI e.V.</string>
+    <string name="source_transitous" translatable="false">Transitous</string>
+    <string name="source_osm" translatable="false">© OpenStreetMap</string>
+    <string name="source_openmaptiles" translatable="false">© OpenMapTiles</string>
+    <string name="source_openfreemap" translatable="false">OpenFreeMap</string>
+    <string name="about_joke">Open data will cause a collapse, claimed a company that rhymes with said collapse.</string>
+    <string name="licences_title">Licences</string>
+    <string name="licences_bundled">In the app</string>
+    <string name="licences_libraries">Libraries</string>
+    <string name="licences_font">Manrope font</string>
+    <string name="licences_logo">Transitous logo</string>
+    <string name="licences_logo_author">Mathis Brüchert, modified</string>
+    <string name="licences_renderer">What the map is drawn with</string>
+</resources>

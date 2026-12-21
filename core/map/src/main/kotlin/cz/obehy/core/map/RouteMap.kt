@@ -3,6 +3,7 @@ package cz.obehy.core.map
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,12 +15,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -37,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -162,18 +158,18 @@ fun RouteMap(
         val full = maxHeight
         val creditsModifier =
             Modifier
-                .align(if (shrunk == null) Alignment.BottomEnd else Alignment.TopEnd)
+                .align(Alignment.BottomEnd)
                 .then(if (fullscreen) Modifier.navigationBarsPadding() else Modifier)
                 .then(
                     if (shrunk == null) {
                         Modifier
                     } else {
-                        // Stays in the corner of what's left of the map as it's trimmed.
-                        Modifier.statusBarsPadding().graphicsLayer {
-                            translationY = (full - strip).toPx() / 2 * shrunk()
-                        }
+                        // Just above the sheet, and stays there as the map is trimmed.
+                        Modifier
+                            .graphicsLayer { translationY = -(full - strip).toPx() / 2 * shrunk() }
+                            .padding(bottom = ObehyTheme.spacing.xl)
                     },
-                ).padding(ObehyTheme.spacing.s)
+                ).padding(ObehyTheme.spacing.xs)
         val picture =
             (if (fit != null) Modifier.requiredSize(fit.size) else Modifier.fillMaxSize()).graphicsLayer {
                 val arrival = cameFrom?.let { camera.seenFrom(it) }
@@ -525,16 +521,27 @@ internal fun mapLook(): MapLook =
         walk = MaterialTheme.colorScheme.outline.hex(),
     )
 
-/** A small (i) that opens the map data's [credits], readable on any map. */
+/**
+ * Whose map it is, as small as it may be: OpenStreetMap and OpenMapTiles both ask to be named on the
+ * map itself, without a tap. Tapping it opens the full [credits] with their links.
+ */
 @Composable
 internal fun MapCredits(
     credits: () -> List<String>,
     modifier: Modifier = Modifier,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    FilledTonalIconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes(), modifier) {
-        Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.map_credits))
-    }
+    Text(
+        stringResource(R.string.map_credits_short),
+        modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = CREDITS_BACKDROP))
+            .clickable(onClickLabel = stringResource(R.string.map_credits)) { open = true }
+            .padding(horizontal = ObehyTheme.spacing.xs),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+    )
     if (open) {
         ModalBottomSheet(onDismissRequest = { open = false }) {
             Column(
@@ -939,3 +946,6 @@ private const val LABEL_ROOM = 80.0
 private const val LABEL_SHARE = 0.2
 
 private fun mercator(lat: Double): Double = ln(tan(PI / 4 + Math.toRadians(lat) / 2))
+
+/** How much of the surface is behind the credits: enough to read them, with the map still showing. */
+private const val CREDITS_BACKDROP = 0.6f

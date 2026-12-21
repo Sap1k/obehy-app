@@ -361,7 +361,7 @@ fun LiveMap(
         // Down in the corner, clear of the status bar and whatever a screen puts at the top.
         MapCredits(
             { state.style.attributions() },
-            Modifier.align(Alignment.BottomStart).padding(ObehyTheme.spacing.s),
+            Modifier.align(Alignment.BottomStart).padding(ObehyTheme.spacing.xs),
         )
         // Turned or tilted, a way back to north up, just under whatever is at the top.
         NorthUp(

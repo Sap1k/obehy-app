@@ -1,5 +1,6 @@
 package cz.obehy.feature.onboarding
 
+import androidx.annotation.RawRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -42,8 +43,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import cz.obehy.core.model.AppMode
 import cz.obehy.core.model.AppSettings
 import cz.obehy.core.model.Experiment
@@ -58,12 +61,29 @@ import cz.obehy.core.ui.R as UiR
 @Serializable
 data object SettingsRoute
 
-fun NavGraphBuilder.settingsScreen() {
-    composable<SettingsRoute> { SettingsDestination() }
+/** Settings and what they lead to; [libraries] is the list of libraries the build puts together. */
+fun NavGraphBuilder.settingsScreen(
+    nav: NavController,
+    @RawRes libraries: Int,
+) {
+    composable<SettingsRoute> { SettingsDestination(onAbout = { nav.navigate(AboutRoute) }) }
+    composable<AboutRoute> {
+        AboutScreen(
+            onBack = { nav.popBackStack() },
+            onSources = { nav.navigate(SourcesRoute) },
+            onLicences = { nav.navigate(LicencesRoute) },
+        )
+    }
+    composable<LicencesRoute> {
+        LicencesScreen(libraries, onBack = { nav.popBackStack() }, onLicence = { nav.navigate(it) })
+    }
+    composable<LicenceRoute> { LicenceScreen(it.toRoute(), onBack = { nav.popBackStack() }) }
+    composable<SourcesRoute> { SourcesScreen(onBack = { nav.popBackStack() }) }
 }
 
 @Composable
 private fun SettingsDestination(
+    onAbout: () -> Unit,
     viewModel: SetupViewModel = hiltViewModel(),
     server: CustomServerViewModel = hiltViewModel(),
 ) {
@@ -77,6 +97,7 @@ private fun SettingsDestination(
         onClearHistory = viewModel::clearHistory,
         onOwnServer = server::open,
         onResetServer = server::reset,
+        onAbout = onAbout,
     )
     wizard?.let {
         CustomServerWizard(
@@ -101,6 +122,7 @@ internal fun SettingsScreen(
     onClearHistory: () -> Unit,
     onOwnServer: () -> Unit,
     onResetServer: () -> Unit,
+    onAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isMotisOnly = settings.mode == AppMode.MotisOnly
@@ -122,6 +144,7 @@ internal fun SettingsScreen(
         if (integerResource(UiR.integer.show_experiments) != 0 && Experiment.entries.isNotEmpty()) {
             Section(R.string.settings_experiments) { Experiments(settings, onVariant) }
         }
+        AboutRow(onAbout)
     }
 }
 
@@ -257,7 +280,7 @@ private fun HistoryControls(
 }
 
 @Composable
-private fun Section(
+internal fun Section(
     @StringRes title: Int,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
