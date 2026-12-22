@@ -98,13 +98,14 @@ fun OnboardingScreen(
         },
     ) { padding ->
         val slide = MaterialTheme.motionScheme.slowSpatialSpec<IntOffset>()
+        val fade = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
         AnimatedContent(
             targetState = step,
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
             transitionSpec = {
                 val direction = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(slide) { direction * it / 3 } + fadeIn()) togetherWith
-                    (slideOutHorizontally(slide) { -direction * it / 3 } + fadeOut())
+                (slideInHorizontally(slide) { direction * it / 3 } + fadeIn(fade)) togetherWith
+                    (slideOutHorizontally(slide) { -direction * it / 3 } + fadeOut(fade))
             },
             label = "onboarding step",
         ) { current ->
@@ -225,6 +226,7 @@ private fun BottomActions(
     modifier: Modifier = Modifier,
 ) {
     val height = ButtonDefaults.MediumContainerHeight
+    val motion = MaterialTheme.motionScheme
     Row(
         modifier
             .fillMaxWidth()
@@ -235,8 +237,8 @@ private fun BottomActions(
     ) {
         AnimatedVisibility(
             step != Step.Welcome,
-            enter = expandHorizontally() + fadeIn(),
-            exit = shrinkHorizontally() + fadeOut(),
+            enter = expandHorizontally(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+            exit = shrinkHorizontally(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
         ) {
             FilledTonalIconButton(
                 onClick = onBack,

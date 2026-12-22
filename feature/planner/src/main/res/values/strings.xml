@@ -39,7 +39,6 @@
 
     <string name="place_hint">Stop, address or place</string>
     <string name="place_hint_stop">Stop on the way</string>
-    <string name="place_clear">Clear</string>
     <string name="place_none">Nothing found. Try writing it differently.</string>
     <string name="place_error">The search didn’t work. Check your connection.</string>
     <string name="my_location">My location</string>

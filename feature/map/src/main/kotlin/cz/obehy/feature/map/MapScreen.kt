@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,11 +34,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SyncProblem
@@ -67,15 +67,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -459,26 +456,45 @@ private fun SearchPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.heightIn(min = ObehyTheme.sizes.iconBadge).semantics { role = Role.Button },
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = ObehyTheme.spacing.xs,
+    MapPill(
+        onClick,
+        MaterialTheme.colorScheme.surfaceContainerHighest,
+        MaterialTheme.colorScheme.onSurface,
+        modifier,
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null)
+        Text(
+            stringResource(R.string.map_search),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+/** A control floating over the map: a button, so it changes shape under the finger as the app's others do. */
+@Composable
+private fun MapPill(
+    onClick: () -> Unit,
+    container: Color,
+    content: Color,
+    modifier: Modifier = Modifier,
+    row: @Composable RowScope.() -> Unit,
+) {
+    Button(
         onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        modifier = modifier.heightIn(min = ObehyTheme.sizes.iconBadge),
+        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = ObehyTheme.spacing.xs),
+        contentPadding = PaddingValues(horizontal = ObehyTheme.spacing.m),
     ) {
         Row(
-            Modifier.padding(horizontal = ObehyTheme.spacing.l),
             horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
             verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Search, contentDescription = null)
-            Text(
-                stringResource(R.string.map_search),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
+            content = row,
+        )
     }
 }
 
@@ -494,24 +510,15 @@ private fun ModesChip(
     val label = stringResource(if (all) R.string.map_modes_all else R.string.map_modes)
     val scheme = MaterialTheme.colorScheme
     Box(modifier) {
-        Surface(
-            modifier = Modifier.heightIn(min = ObehyTheme.sizes.iconBadge),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = if (all) scheme.surfaceContainerHighest else scheme.primaryContainer,
-            shadowElevation = ObehyTheme.spacing.xs,
-            contentColor = if (all) scheme.onSurface else scheme.onPrimaryContainer,
+        MapPill(
             onClick = { open = true },
+            if (all) scheme.surfaceContainerHighest else scheme.primaryContainer,
+            if (all) scheme.onSurface else scheme.onPrimaryContainer,
         ) {
-            Row(
-                Modifier.padding(horizontal = ObehyTheme.spacing.m).semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MapMode.entries.filter { it in modes && it != MapMode.Other }.forEach { mode ->
-                    Icon(mode.symbol, contentDescription = null, Modifier.size(ObehyTheme.sizes.icon))
-                }
-                Icon(Icons.Rounded.ExpandMore, contentDescription = label)
+            MapMode.entries.filter { it in modes && it != MapMode.Other }.forEach { mode ->
+                Icon(mode.symbol, contentDescription = null, Modifier.size(ObehyTheme.sizes.icon))
             }
+            Icon(Icons.Rounded.ExpandMore, contentDescription = label)
         }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             MapMode.entries.forEach { mode ->
@@ -534,22 +541,15 @@ private fun EstimatedChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.heightIn(min = ObehyTheme.sizes.iconBadge),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        onClick = onClick,
+    MapPill(
+        onClick,
+        MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier,
     ) {
-        Row(
-            Modifier.padding(horizontal = ObehyTheme.spacing.m),
-            horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Schedule, contentDescription = null, Modifier.size(ObehyTheme.sizes.iconSmall))
-            Text(stringResource(R.string.map_estimated_chip), style = MaterialTheme.typography.labelLarge)
-            Icon(Icons.Rounded.Info, contentDescription = null, Modifier.size(ObehyTheme.sizes.iconSmall))
-        }
+        Icon(Icons.Rounded.Schedule, contentDescription = null, Modifier.size(ObehyTheme.sizes.iconSmall))
+        Text(stringResource(R.string.map_estimated_chip), style = MaterialTheme.typography.labelLarge)
+        Icon(Icons.Rounded.Info, contentDescription = null, Modifier.size(ObehyTheme.sizes.iconSmall))
     }
 }
 

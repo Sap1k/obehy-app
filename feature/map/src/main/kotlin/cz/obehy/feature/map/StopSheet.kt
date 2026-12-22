@@ -1,6 +1,5 @@
 package cz.obehy.feature.map
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +29,8 @@ import cz.obehy.core.ui.components.DepartureRow
 import cz.obehy.core.ui.components.LaterButton
 import cz.obehy.core.ui.components.ModeSigns
 import cz.obehy.core.ui.components.NoticeCard
-import cz.obehy.core.ui.components.SegmentedRows
 import cz.obehy.core.ui.components.StateMessage
+import cz.obehy.core.ui.components.TappableRows
 import cz.obehy.core.ui.components.rememberLineBadgeWidth
 
 /**
@@ -128,20 +127,23 @@ private fun Rows(
             row,
             board.at,
             lineWidth,
-            Modifier
-                .clickable { onOpen(row.trip) }
-                .then(if (peeking) sheetPeek.mark(side to shown) else Modifier),
+            if (peeking) sheetPeek.mark(side to shown) else Modifier,
         )
     }
+    val open: (StopDeparture) -> Unit = { onOpen(it.trip) }
     val bar = sheetPeek.bar
     if (bar == 0.dp) {
-        SegmentedRows(rows, modifier) { tile(it, it === rows[shown - 1]) }
+        TappableRows(rows, open, modifier, card = false) { tile(it, it === rows[shown - 1]) }
     } else {
         // Where the sheet runs under the navigation bar (beside a rail), the peek ends that much
         // lower: the rows after the peek start below it, not as a sliver behind the bar.
         Column(modifier, verticalArrangement = Arrangement.spacedBy(bar)) {
-            SegmentedRows(rows.take(shown)) { tile(it, it === rows[shown - 1]) }
-            if (rows.size > shown) SegmentedRows(rows.drop(shown)) { tile(it, false) } else Spacer(Modifier)
+            TappableRows(rows.take(shown), open, card = false) { tile(it, it === rows[shown - 1]) }
+            if (rows.size > shown) {
+                TappableRows(rows.drop(shown), open, card = false) { tile(it, false) }
+            } else {
+                Spacer(Modifier)
+            }
         }
     }
 }

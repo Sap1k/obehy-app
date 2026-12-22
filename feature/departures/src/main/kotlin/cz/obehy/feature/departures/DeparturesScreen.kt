@@ -9,7 +9,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,14 +24,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DepartureBoard
 import androidx.compose.material.icons.rounded.NearMe
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ButtonDefaults
@@ -44,27 +39,17 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.app.ActivityCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -74,8 +59,9 @@ import cz.obehy.core.model.BoardStop
 import cz.obehy.core.ui.ObehyScreen
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.components.ModeSigns
-import cz.obehy.core.ui.components.SegmentedRow
+import cz.obehy.core.ui.components.SearchField
 import cz.obehy.core.ui.components.StateMessage
+import cz.obehy.core.ui.components.TappableRow
 
 @Composable
 internal fun DeparturesDestination(
@@ -127,7 +113,7 @@ internal fun DeparturesScreen(
         scrollable = false,
         verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
     ) {
-        SearchField(state.query, onType)
+        SearchField(state.query, onType, stringResource(R.string.departures_search_hint))
         // Only for a wait worth showing; the space is kept, so the list doesn't jump.
         Column(Modifier.fillMaxWidth()) {
             if (state.searching) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
@@ -152,54 +138,6 @@ internal fun DeparturesScreen(
 private fun bottomRoom(): PaddingValues {
     val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     return PaddingValues(bottom = ime + ObehyTheme.spacing.l)
-}
-
-/** The stop being looked for: a field that stays put above the list. */
-@Composable
-private fun SearchField(
-    query: String,
-    onType: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val focus = LocalFocusManager.current
-    // Text that's already there, back from the app being killed, is carried on from its end.
-    var typing by remember { mutableStateOf(TextFieldValue()) }
-    val field = typing.takeIf { it.text == query } ?: TextFieldValue(query, TextRange(query.length))
-    TextField(
-        value = field,
-        onValueChange = {
-            typing = it
-            // The cursor moving alone is no new search.
-            if (it.text != query) onType(it.text)
-        },
-        modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(stringResource(R.string.departures_search_hint)) },
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = {
-                        onType("")
-                        focus.clearFocus()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.departures_search_clear))
-                }
-            }
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors =
-            TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-    )
 }
 
 /** What was found for what's typed, or why there is nothing. */
@@ -229,7 +167,7 @@ private fun LazyListScope.results(
 
         found != null -> {
             itemsIndexed(found, key = { _, it -> "found-${it.source}-${it.id}" }) { index, stop ->
-                SegmentedRow(index, found.size, card = true) { StopRow(stop, onClick = { onOpen(stop) }) }
+                TappableRow(index, found.size, onClick = { onOpen(stop) }) { StopRow(stop) }
             }
         }
     }
@@ -248,8 +186,8 @@ private fun LazyListScope.ownStops(
     if (state.favourites.isNotEmpty()) {
         item(key = "favourites") { SectionTitle(R.string.departures_favourites) }
         itemsIndexed(state.favourites, key = { _, it -> "favourite-${it.source}-${it.id}" }) { index, stop ->
-            SegmentedRow(index, state.favourites.size, Modifier.animateItem(), card = true) {
-                StopRow(stop, onClick = { onOpen(stop) }) {
+            TappableRow(index, state.favourites.size, onClick = { onOpen(stop) }, Modifier.animateItem()) {
+                StopRow(stop) {
                     IconButton(onClick = { onUnfavourite(stop) }, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             Icons.Rounded.Star,
@@ -271,9 +209,14 @@ private fun LazyListScope.ownStops(
             }
         }
         itemsIndexed(state.recents, key = { _, it -> "recent-${it.source}-${it.id}" }) { index, stop ->
-            SegmentedRow(index, state.recents.size, Modifier.animateItem(), card = true) {
-                StopRow(stop, onClick = { onOpen(stop) }, onLongClick = { onForget(stop) })
-            }
+            TappableRow(
+                index,
+                state.recents.size,
+                onClick = { onOpen(stop) },
+                Modifier.animateItem(),
+                onLongClick = { onForget(stop) },
+                onLongClickLabel = stringResource(R.string.departures_forget),
+            ) { StopRow(stop) }
         }
     }
     if (state.loaded && nothingKept && state.nearby.isEmpty() && state.nearbyStatus != NearbyStatus.Loading) {
@@ -333,8 +276,8 @@ private fun LazyListScope.nearby(
         NearbyStatus.Ready -> {
             if (state.nearby.isNotEmpty()) item(key = "near-title") { SectionTitle(R.string.departures_nearby) }
             itemsIndexed(state.nearby, key = { _, it -> "near-${it.stop.source}-${it.stop.id}" }) { index, near ->
-                SegmentedRow(index, state.nearby.size, Modifier.animateItem(), card = true) {
-                    StopRow(near.stop, onClick = { onOpen(near.stop) }, detail = distanceText(near.metres))
+                TappableRow(index, state.nearby.size, onClick = { onOpen(near.stop) }, Modifier.animateItem()) {
+                    StopRow(near.stop, detail = distanceText(near.metres))
                 }
             }
         }
@@ -381,28 +324,15 @@ private fun SectionTitle(
 @Composable
 private fun StopRow(
     stop: BoardStop,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = stop.area,
-    onLongClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val haptics = LocalHapticFeedback.current
     val spacing = ObehyTheme.spacing
     Row(
         modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onLongClickLabel = onLongClick?.let { stringResource(R.string.departures_forget) },
-                onLongClick =
-                    onLongClick?.let { forget ->
-                        {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            forget()
-                        }
-                    },
-                onClick = onClick,
-            ).padding(start = spacing.l, end = if (trailing == null) spacing.l else spacing.xs)
+            .padding(start = spacing.l, end = if (trailing == null) spacing.l else spacing.xs)
             .padding(vertical = if (trailing == null) spacing.m else spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(spacing.m),
         verticalAlignment = Alignment.CenterVertically,
@@ -434,9 +364,9 @@ private fun HintRow(
     modifier: Modifier = Modifier,
 ) {
     val spacing = ObehyTheme.spacing
-    SegmentedRow(0, 1, modifier, card = true) {
+    TappableRow(0, 1, onClick, modifier) {
         Row(
-            Modifier.fillMaxWidth().combinedClickable(onClick = onClick).padding(spacing.l),
+            Modifier.fillMaxWidth().padding(spacing.l),
             horizontalArrangement = Arrangement.spacedBy(spacing.l),
             verticalAlignment = Alignment.CenterVertically,
         ) {

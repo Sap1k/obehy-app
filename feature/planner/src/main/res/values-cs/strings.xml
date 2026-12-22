@@ -39,7 +39,6 @@
 
     <string name="place_hint">Zastávka, adresa nebo místo</string>
     <string name="place_hint_stop">Zastávka po cestě</string>
-    <string name="place_clear">Vymazat</string>
     <string name="place_none">Nic jsme nenašli. Zkuste to napsat jinak.</string>
     <string name="place_error">Hledání se nepovedlo. Zkontrolujte připojení.</string>
 

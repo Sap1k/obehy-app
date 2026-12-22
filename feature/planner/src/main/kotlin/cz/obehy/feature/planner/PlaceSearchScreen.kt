@@ -8,12 +8,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -21,34 +16,26 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,18 +51,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.app.ActivityCompat
 import cz.obehy.core.model.Place
 import cz.obehy.core.model.PlaceKind
 import cz.obehy.core.ui.ObehyTheme
+import cz.obehy.core.ui.components.SearchField
 import cz.obehy.core.ui.components.StaggeredEntry
 import cz.obehy.core.ui.distinctModeIcons
 import cz.obehy.core.ui.icon
 import kotlinx.coroutines.delay
-import cz.obehy.core.ui.R as UiR
 
 /**
  * Picking a place: type, and stops, addresses and places appear as you do. Before anything is
@@ -98,58 +82,31 @@ internal fun PlaceSearchScreen(
     // A list keeps its place by item, so it would stay on an old result as new ones come in above.
     LaunchedEffect(search.text, search.results) { list.requestScrollToItem(0) }
     val location = rememberLocationAsk(onAnswer = onLocationAnswer, onAllow = { onChoose(Place.myLocation()) })
-    // Text that's already there, back from the app being killed, is carried on from its end.
-    var typing by remember { mutableStateOf(TextFieldValue()) }
-    val field = typing.takeIf { it.text == search.text } ?: TextFieldValue(search.text, TextRange(search.text.length))
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(UiR.string.back))
-                    }
-                },
-                title = {
-                    TextField(
-                        value = field,
-                        onValueChange = {
-                            typing = it
-                            // The cursor moving alone is no new search.
-                            if (it.text != search.text) onType(it.text)
-                        },
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                        placeholder = {
-                            Text(
-                                stringResource(
-                                    if (search.target.stopsOnly) R.string.place_hint_stop else R.string.place_hint,
-                                ),
-                            )
-                        },
-                        trailingIcon = {
-                            if (search.text.isNotEmpty()) {
-                                IconButton(onClick = { onType("") }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.place_clear))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        colors =
-                            TextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            ),
-                    )
-                },
+            SearchField(
+                search.text,
+                onType,
+                stringResource(if (search.target.stopsOnly) R.string.place_hint_stop else R.string.place_hint),
+                Modifier
+                    .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+                    .padding(horizontal = ObehyTheme.spacing.l, vertical = ObehyTheme.spacing.s)
+                    .focusRequester(focus),
+                onBack = onClose,
             )
         },
     ) { padding ->
         // The list ends above the keyboard, so every result can be scrolled into view.
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .padding(horizontal = ObehyTheme.spacing.l),
             state = list,
             contentPadding = WindowInsets.ime.asPaddingValues(),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             if (search.loading) item { SearchProgress() }
             val note =
@@ -170,8 +127,8 @@ internal fun PlaceSearchScreen(
             if (search.text.isBlank()) {
                 startingPoints(search, location, onChoose, onForget)
             }
-            items(search.results, key = { it.id }) { place ->
-                PlaceRow(place, onClick = { onChoose(place) })
+            itemsIndexed(search.results, key = { _, it -> it.id }) { index, place ->
+                PlaceRow(place, index, search.results.size, onClick = { onChoose(place) })
             }
         }
     }
@@ -184,25 +141,31 @@ private fun LazyListScope.startingPoints(
     onChoose: (Place) -> Unit,
     onForget: (Place) -> Unit,
 ) {
-    if (!search.target.stopsOnly) {
+    // My location, and under it what would bring the stops nearby, are one group.
+    val myLocation = !search.target.stopsOnly
+    val hinted =
+        search.target == PlaceTarget.From &&
+            (search.nearbyStatus == NearbyStatus.NeedsPermission || search.nearbyStatus == NearbyStatus.Off)
+    val before = if (myLocation) 1 else 0
+    if (myLocation) {
         item(key = "my-location") {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.my_location)) },
-                leadingContent = { Icon(Icons.Rounded.MyLocation, contentDescription = null) },
-                colors = rowColors(),
-                modifier =
-                    Modifier.clickable {
-                        if (search.nearbyStatus == NearbyStatus.NeedsPermission) {
-                            location.askFor(true)
-                        } else {
-                            onChoose(Place.myLocation())
-                        }
-                    },
+            OfferRow(
+                Icons.Rounded.MyLocation,
+                stringResource(R.string.my_location),
+                index = 0,
+                count = if (hinted) 2 else 1,
+                onClick = {
+                    if (search.nearbyStatus == NearbyStatus.NeedsPermission) {
+                        location.askFor(true)
+                    } else {
+                        onChoose(Place.myLocation())
+                    }
+                },
             )
         }
     }
     // Where you are going, or going through, is rarely right here.
-    if (search.target == PlaceTarget.From) nearby(search, location, onChoose)
+    if (search.target == PlaceTarget.From) nearby(search, location, before, onChoose)
     recents(search, onChoose, onForget)
 }
 
@@ -214,14 +177,22 @@ private fun LazyListScope.recents(
     if (search.recents.isNotEmpty()) item(key = "recent-title") { SectionTitle(R.string.recent) }
     itemsIndexed(search.recents, key = { _, it -> "recent-${it.id}" }) { index, place ->
         StaggeredEntry(index, enabled = true) {
-            PlaceRow(place, onClick = { onChoose(place) }, onLongClick = { onForget(place) })
+            PlaceRow(
+                place,
+                index,
+                search.recents.size,
+                onClick = { onChoose(place) },
+                onLongClick = { onForget(place) },
+            )
         }
     }
 }
 
+/** The stops nearby, or an offer to find them, after the [before] rows of its group. */
 private fun LazyListScope.nearby(
     search: PlaceSearch,
     location: LocationAsk,
+    before: Int,
     onChoose: (Place) -> Unit,
 ) {
     when (search.nearbyStatus) {
@@ -237,19 +208,16 @@ private fun LazyListScope.nearby(
 
         NearbyStatus.NeedsPermission -> {
             item(key = "near-ask") {
-                val blocked = location.blocked
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.near_you_ask)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                if (blocked) R.string.near_you_blocked_body else R.string.near_you_ask_body,
-                            ),
-                        )
-                    },
-                    leadingContent = { Icon(Icons.Rounded.NearMe, contentDescription = null) },
-                    colors = rowColors(),
-                    modifier = Modifier.clickable { location.askFor(false) },
+                OfferRow(
+                    Icons.Rounded.NearMe,
+                    stringResource(R.string.near_you_ask),
+                    index = before,
+                    count = before + 1,
+                    onClick = { location.askFor(false) },
+                    body =
+                        stringResource(
+                            if (location.blocked) R.string.near_you_blocked_body else R.string.near_you_ask_body,
+                        ),
                 )
             }
         }
@@ -257,15 +225,13 @@ private fun LazyListScope.nearby(
         NearbyStatus.Off -> {
             item(key = "near-off") {
                 val context = LocalContext.current
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.near_you_off)) },
-                    supportingContent = { Text(stringResource(R.string.near_you_off_body)) },
-                    leadingContent = { Icon(Icons.Rounded.NearMe, contentDescription = null) },
-                    colors = rowColors(),
-                    modifier =
-                        Modifier.clickable {
-                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                        },
+                OfferRow(
+                    Icons.Rounded.NearMe,
+                    stringResource(R.string.near_you_off),
+                    index = before,
+                    count = before + 1,
+                    onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+                    body = stringResource(R.string.near_you_off_body),
                 )
             }
         }
@@ -274,7 +240,13 @@ private fun LazyListScope.nearby(
             if (search.nearby.isNotEmpty()) item(key = "near-title") { SectionTitle(R.string.near_you) }
             itemsIndexed(search.nearby, key = { _, it -> "near-${it.place.id}" }) { index, stop ->
                 StaggeredEntry(index, enabled = true) {
-                    PlaceRow(stop.place, detail = distanceText(stop.metres), onClick = { onChoose(stop.place) })
+                    PlaceRow(
+                        stop.place,
+                        index,
+                        search.nearby.size,
+                        onClick = { onChoose(stop.place) },
+                        detail = distanceText(stop.metres),
+                    )
                 }
             }
         }
@@ -313,18 +285,43 @@ internal fun SectionTitle(
     )
 }
 
+/** A row that offers something rather than naming a place. */
+@Composable
+private fun OfferRow(
+    icon: ImageVector,
+    title: String,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    body: String? = null,
+) {
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        modifier = modifier,
+        leadingContent = { Icon(icon, contentDescription = null) },
+        supportingContent = body?.let { { Text(it) } },
+        colors = ListItemDefaults.segmentedColors(containerColor = ObehyTheme.cardColor),
+    ) { Text(title) }
+}
+
 /** A place in the list: what it is, where, and what serves it. [detail] says more than its area. */
 @Composable
 private fun PlaceRow(
     place: Place,
+    index: Int,
+    count: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = place.area,
     onLongClick: (() -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
-    ListItem(
-        headlineContent = { Text(place.label()) },
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = ListItemDefaults.segmentedShapes(index, count),
+        modifier = modifier,
         supportingContent = detail?.let { { Text(it) } },
         leadingContent = { Icon(place.icon(), contentDescription = null) },
         trailingContent =
@@ -342,24 +339,17 @@ private fun PlaceRow(
                     }
                 }
             },
-        colors = rowColors(),
-        modifier =
-            modifier.combinedClickable(
-                onLongClickLabel = onLongClick?.let { stringResource(R.string.forget) },
-                onLongClick =
-                    onLongClick?.let { forget ->
-                        {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            forget()
-                        }
-                    },
-                onClick = onClick,
-            ),
-    )
+        onLongClick =
+            onLongClick?.let { forget ->
+                {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    forget()
+                }
+            },
+        onLongClickLabel = onLongClick?.let { stringResource(R.string.forget) },
+        colors = ListItemDefaults.segmentedColors(containerColor = ObehyTheme.cardColor),
+    ) { Text(place.label()) }
 }
-
-@Composable
-private fun rowColors() = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
 
 /** Asks for the location, only ever when the user taps something that needs it. */
 private class LocationAsk(

@@ -2,8 +2,6 @@
 <resources>
     <string name="map_search">Find a vehicle</string>
     <string name="map_search_hint">Line, train or vehicle number</string>
-    <string name="map_search_close">Close the search</string>
-    <string name="map_search_clear">Clear</string>
     <string name="map_search_empty">Nothing on the move matches that right now.</string>
     <string name="map_search_failed">Couldn’t search. Check your connection and try again.</string>
     <string name="map_search_train_numbers">Train numbers</string>

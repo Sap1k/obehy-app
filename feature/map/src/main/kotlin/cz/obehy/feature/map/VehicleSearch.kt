@@ -1,6 +1,5 @@
 package cz.obehy.feature.map
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,23 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -37,15 +29,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import cz.obehy.core.model.HitKind
 import cz.obehy.core.model.VehicleHit
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.components.DelayLabel
 import cz.obehy.core.ui.components.LineBadge
-import cz.obehy.core.ui.components.SegmentedRows
+import cz.obehy.core.ui.components.SearchField
 import cz.obehy.core.ui.components.StateMessage
+import cz.obehy.core.ui.components.TappableRows
 
 /**
  * Finding a vehicle by its line, train number or fleet number, over the map: the matches grouped
@@ -64,36 +56,12 @@ internal fun VehicleSearch(
     LaunchedEffect(Unit) { focus.requestFocus() }
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.statusBarsPadding().imePadding().padding(horizontal = spacing.m)) {
-            TextField(
-                value = search.query,
-                onValueChange = onQuery,
-                modifier = Modifier.fillMaxWidth().padding(vertical = spacing.s).focusRequester(focus),
-                placeholder = { Text(stringResource(R.string.map_search_hint)) },
-                leadingIcon = {
-                    IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.map_search_close),
-                        )
-                    }
-                },
-                trailingIcon = {
-                    if (search.query.isNotEmpty()) {
-                        IconButton(onClick = { onQuery("") }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.map_search_clear))
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.extraLarge,
-                colors =
-                    TextFieldDefaults.colors(
-                        focusedIndicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedIndicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            SearchField(
+                search.query,
+                onQuery,
+                stringResource(R.string.map_search_hint),
+                Modifier.padding(vertical = spacing.s).focusRequester(focus),
+                onBack = onClose,
             )
             when {
                 search.searching && search.hits.isEmpty() -> {
@@ -135,7 +103,7 @@ private fun Hits(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                SegmentedRows(group) { hit -> HitRow(hit, Modifier.clickable { onPick(hit) }) }
+                TappableRows(group, onPick) { HitRow(it) }
             }
         }
     }

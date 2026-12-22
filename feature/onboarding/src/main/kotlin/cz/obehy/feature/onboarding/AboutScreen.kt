@@ -1,23 +1,22 @@
 package cz.obehy.feature.onboarding
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -38,7 +36,8 @@ import cz.obehy.core.ui.ObehyLogo
 import cz.obehy.core.ui.ObehyScreen
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.TitleBar
-import cz.obehy.core.ui.components.SegmentedRows
+import cz.obehy.core.ui.components.LinkItem
+import cz.obehy.core.ui.components.LinkList
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -68,12 +67,14 @@ internal fun AboutScreen(
         onBack = onBack,
     ) {
         Introduction(version)
-        LinkRows(
+        LinkList(
             listOf(
-                LinkItem(Icons.Rounded.Storage, R.string.sources_title, onClick = onSources),
-                LinkItem(Icons.Rounded.MailOutline, R.string.about_contact, external = true) { uris.open(CONTACT) },
-                LinkItem(Icons.Rounded.Code, R.string.about_code, external = true) { uris.open(CODE) },
-                LinkItem(Icons.Rounded.Description, R.string.licences_title, onClick = onLicences),
+                LinkItem(stringResource(R.string.sources_title), Icons.Rounded.Storage, onClick = onSources),
+                LinkItem(stringResource(R.string.about_contact), Icons.Rounded.MailOutline, external = true) {
+                    uris.open(CONTACT)
+                },
+                LinkItem(stringResource(R.string.about_code), Icons.Rounded.Code, external = true) { uris.open(CODE) },
+                LinkItem(stringResource(R.string.licences_title), Icons.Rounded.Description, onClick = onLicences),
             ),
         )
     }
@@ -86,6 +87,7 @@ private fun Introduction(
     modifier: Modifier = Modifier,
 ) {
     var joking by rememberSaveable { mutableStateOf(false) }
+    val motion = MaterialTheme.motionScheme
     Column(
         modifier.fillMaxWidth().padding(vertical = ObehyTheme.spacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -98,20 +100,26 @@ private fun Introduction(
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
-        Text(
-            stringResource(R.string.about_version, version),
-            Modifier.clickable(interactionSource = null, indication = null) { joking = !joking },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        AnimatedVisibility(joking) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                stringResource(R.string.about_joke),
-                Modifier.widthIn(max = ObehyTheme.sizes.paragraphWidth),
+                stringResource(R.string.about_version, version),
+                Modifier.clickable(interactionSource = null, indication = null) { joking = !joking },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
             )
+            AnimatedVisibility(
+                joking,
+                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
+            ) {
+                Text(
+                    stringResource(R.string.about_joke),
+                    Modifier.padding(top = ObehyTheme.spacing.l).widthIn(max = ObehyTheme.sizes.paragraphWidth),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -121,7 +129,7 @@ private fun Introduction(
 internal fun AboutRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) = LinkRows(listOf(LinkItem(Icons.Rounded.Info, R.string.about_title, onClick = onClick)), modifier)
+) = LinkList(listOf(LinkItem(stringResource(R.string.about_title), Icons.Rounded.Info, onClick = onClick)), modifier)
 
 /** Opens [url], if the phone has anything to open it with (a mail app may be missing). */
 internal fun UriHandler.open(url: String) {
@@ -129,37 +137,6 @@ internal fun UriHandler.open(url: String) {
         openUri(url)
     } catch (_: IllegalArgumentException) {
         // Nothing on the phone can open it.
-    }
-}
-
-/** A row that leads to another screen, or out of the app when [external]. */
-private class LinkItem(
-    val icon: ImageVector,
-    @param:StringRes val title: Int,
-    val external: Boolean = false,
-    val onClick: () -> Unit,
-)
-
-@Composable
-private fun LinkRows(
-    items: List<LinkItem>,
-    modifier: Modifier = Modifier,
-) {
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    SegmentedRows(items, modifier) { item ->
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = item.onClick).padding(ObehyTheme.spacing.l),
-            horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.l),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(item.icon, contentDescription = null, tint = quiet)
-            Text(stringResource(item.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Icon(
-                if (item.external) Icons.AutoMirrored.Rounded.OpenInNew else Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = quiet,
-            )
-        }
     }
 }
 

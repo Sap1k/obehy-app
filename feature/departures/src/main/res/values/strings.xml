@@ -2,7 +2,6 @@
 <resources>
     <string name="departures_title">Departures</string>
     <string name="departures_search_hint">Search for a stop</string>
-    <string name="departures_search_clear">Clear</string>
     <string name="departures_search_failed">Couldn’t search for stops.</string>
     <string name="departures_none">No stops found</string>
     <string name="departures_retry">Try again</string>

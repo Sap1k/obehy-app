@@ -25,13 +25,15 @@ import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -42,7 +44,6 @@ import cz.obehy.core.ui.BACK_MS
 import cz.obehy.core.ui.BackEasing
 import cz.obehy.core.ui.HoldDuringMorph
 import cz.obehy.core.ui.SharedMotion
-import cz.obehy.feature.departures.BoardRoute
 import cz.obehy.feature.departures.DeparturesRoute
 import cz.obehy.feature.departures.departuresScreen
 import cz.obehy.feature.map.MapRoute
@@ -113,6 +114,22 @@ private val NavDestination.morphsIn: Boolean
 private val NavDestination.isFullMap: Boolean
     get() = hasRoute(JourneyMapRoute::class) || hasRoute(TripMapRoute::class)
 
+/** Whether [route] is open, on top or under something. */
+private fun NavController.holds(route: Any): Boolean =
+    try {
+        getBackStackEntry(route)
+        true
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
+/** Back to the first screen of the tab at [route], which may be a graph: popping to a graph would take its first screen too. */
+private fun NavController.popToStartOf(route: Any) {
+    val tab = getBackStackEntry(route).destination
+    val start = if (tab is NavGraph) tab.findStartDestination() else tab
+    popBackStack(start.id, inclusive = false)
+}
+
 /**
  * The app's frame in Material 3 Expressive: the short bottom bar on phones, the wide navigation
  * rail on tablets and other wide windows (NavigationSuiteScaffold picks by window size).
@@ -138,32 +155,32 @@ fun ObehyShell(
             selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onPrimaryContainer,
             selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
         )
-    // A board belongs to the departures tab, and a trip to the tab it was opened from (a journey's
-    // ride, or a board's row), so that tab stays lit under them.
-    val under =
-        when {
-            current?.hasRoute(BoardRoute::class) == true -> DeparturesRoute::class
-            current?.hasRoute(TripRoute::class) != true -> null
-            nav.previousBackStackEntry?.destination?.hasRoute(BoardRoute::class) == true -> DeparturesRoute::class
-            else -> PlannerRoute::class
-        }
+    // Whatever a tab leads to (a board, a trip, the pages under Settings) keeps that tab lit: it's the
+    // one nearest the top of the back stack, which holds the first tab and at most one other over it.
+    val tabs = destinations(mode, liveMap)
+    val lit = remember(entry, tabs) { if (entry == null) null else tabs.lastOrNull { nav.holds(it.route) } }
     // The bar slides away for the map, and back along with its shrinking into the journey.
     LaunchedEffect(onMap) { if (onMap) bar.hide() else bar.show() }
     NavigationSuiteScaffold(
         modifier = modifier,
         state = bar,
         navigationItems = {
-            destinations(mode, liveMap).forEach { top ->
-                val selected =
-                    current?.hierarchy?.any { it.hasRoute(top.routeClass) } == true || top.routeClass == under
+            tabs.forEach { top ->
+                val selected = top == lit
                 NavigationSuiteItem(
                     colors = tabColors,
                     selected = selected,
                     onClick = {
-                        nav.navigate(top.route) {
-                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+                        // Its own tab again: back to where the tab starts. Navigating there would
+                        // save what's open in it and bring that straight back.
+                        if (selected) {
+                            nav.popToStartOf(top.route)
+                        } else {
+                            nav.navigate(top.route) {
+                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     },
                     icon = { Icon(if (selected) top.selectedIcon else top.icon, contentDescription = null) },
@@ -222,7 +239,7 @@ fun ObehyShell(
             // Tabs are peers, with nothing to morph into: leaving one back to the start is the
             // same fade as switching tabs, once the gesture is done, with no preview to drag.
             val inOtherTab =
-                destinations(mode, liveMap).any { top ->
+                tabs.any { top ->
                     top.routeClass != PlannerRoute::class && current?.hasRoute(top.routeClass) == true
                 }
             BackHandler(enabled = inOtherTab) { nav.popBackStack() }

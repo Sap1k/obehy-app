@@ -29,6 +29,7 @@
     <string name="platform_changed">Platform changed to %s</string>
     <string name="low_floor">Low-floor</string>
     <string name="back">Back</string>
+    <string name="search_clear">Clear</string>
     <string name="live">live</string>
     <string name="passed">passed</string>
     <string name="notice_more">Show more</string>

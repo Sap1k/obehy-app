@@ -2,13 +2,9 @@ package cz.obehy.feature.onboarding
 
 import android.content.Context
 import androidx.annotation.RawRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +19,8 @@ import androidx.compose.ui.res.stringResource
 import cz.obehy.core.ui.ObehyScreen
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.TitleBar
-import cz.obehy.core.ui.components.SegmentedRows
+import cz.obehy.core.ui.components.LinkItem
+import cz.obehy.core.ui.components.LinkList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -54,25 +51,28 @@ internal fun LicencesScreen(
     val font = stringResource(R.string.licences_font)
     val bundled =
         listOf(
-            Work(font, "The Manrope Project Authors", "OFL 1.1") {
+            LinkItem(font, description = "The Manrope Project Authors", note = "OFL 1.1") {
                 onLicence(LicenceRoute(font, "manrope"))
             },
-            Work(
+            LinkItem(
                 stringResource(R.string.licences_logo),
-                stringResource(R.string.licences_logo_author),
-                "CC BY-SA 4.0",
+                description = stringResource(R.string.licences_logo_author),
+                note = "CC BY-SA 4.0",
+                external = true,
             ) { uris.open(CC_BY_SA) },
-            Work("MapLibre Native", stringResource(R.string.licences_renderer), "BSD-2-Clause") {
-                onLicence(LicenceRoute("MapLibre Native", "maplibre-native"))
-            },
+            LinkItem(
+                "MapLibre Native",
+                description = stringResource(R.string.licences_renderer),
+                note = "BSD-2-Clause",
+            ) { onLicence(LicenceRoute("MapLibre Native", "maplibre-native")) },
         )
     ObehyScreen(title = stringResource(R.string.licences_title), modifier = modifier, onBack = onBack) {
-        Section(R.string.licences_bundled) { Works(bundled) }
+        Section(R.string.licences_bundled) { LinkList(bundled) }
         if (credits.isNotEmpty()) {
             Section(R.string.licences_libraries) {
-                Works(
+                LinkList(
                     credits.map {
-                        Work(it.author, it.libraries.joinToString(), it.licence) {
+                        LinkItem(it.author, description = it.libraries.joinToString(), note = it.licence) {
                             onLicence(LicenceRoute(it.author, it.notice))
                         }
                     },
@@ -109,38 +109,6 @@ internal fun LicenceScreen(
             verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.m),
         ) {
             items(text) { Text(it, style = MaterialTheme.typography.bodySmall) }
-        }
-    }
-}
-
-private class Work(
-    val name: String,
-    val detail: String,
-    val licence: String,
-    val onClick: () -> Unit,
-)
-
-@Composable
-private fun Works(
-    works: List<Work>,
-    modifier: Modifier = Modifier,
-) {
-    SegmentedRows(works, modifier) { work ->
-        Column(
-            Modifier.fillMaxWidth().clickable(onClick = work.onClick).padding(ObehyTheme.spacing.l),
-            verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
-        ) {
-            Text(work.name, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                work.detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                work.licence,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
         }
     }
 }

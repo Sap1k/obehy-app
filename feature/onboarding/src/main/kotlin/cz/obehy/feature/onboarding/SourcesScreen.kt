@@ -2,7 +2,9 @@ package cz.obehy.feature.onboarding
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +32,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import cz.obehy.core.ui.ObehyScreen
 import cz.obehy.core.ui.ObehyTheme
+import cz.obehy.core.ui.pressScale
+import cz.obehy.core.ui.scaledBy
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -96,23 +101,33 @@ private fun Sources(
             horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            sources.forEach { source ->
-                val name = stringResource(source.name)
-                Box(
-                    Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(role = Role.Button) { uris.open(source.url) }
-                        .minimumInteractiveComponentSize()
-                        .padding(horizontal = ObehyTheme.spacing.s, vertical = ObehyTheme.spacing.xs),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (source.logo == null) {
-                        Text(name, style = MaterialTheme.typography.titleMedium)
-                    } else {
-                        Icon(painterResource(source.logo), contentDescription = name)
-                    }
-                }
-            }
+            sources.forEach { SourceMark(it, onClick = { uris.open(it.url) }) }
+        }
+    }
+}
+
+/** A logo or a name, giving under the finger as the app's cards do. */
+@Composable
+private fun SourceMark(
+    source: Source,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val name = stringResource(source.name)
+    val press = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .scaledBy(pressScale(press))
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(press, LocalIndication.current, role = Role.Button, onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .padding(horizontal = ObehyTheme.spacing.s, vertical = ObehyTheme.spacing.xs),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (source.logo == null) {
+            Text(name, style = MaterialTheme.typography.titleMediumEmphasized)
+        } else {
+            Icon(painterResource(source.logo), contentDescription = name)
         }
     }
 }

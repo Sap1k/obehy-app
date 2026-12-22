@@ -54,6 +54,9 @@ The look is defined once, in `core:ui`, and everything else reads it:
 | A list arriving | `StaggeredEntry(order, enabled) { … }`: items rise in one after another | `components/` |
 | One thing on two screens | `SharedBounds(key) { … }` on both: it morphs between them | `SharedMotion.kt` |
 | Pick-one options | `ChoiceList` | `components/` |
+| Looking something up by typing | `SearchField` | `components/` |
+| Rows that lead somewhere | `LinkList` | `components/` |
+| A row with its own layout, to be tapped | `TappableRow`, `TappableRows`: never a `clickable` on a tile | `components/` |
 | A card's background | `ObehyTheme.cardColor`: stands off the page in both themes | `Dimens.kt` |
 | A state shown by a shape | `MorphingBadge(shape, color) { … }`: morphs in the layer alone | `ShapeMorph.kt` |
 | Pull to refresh | `ObehyPullToRefresh`: Material's loading indicator | `components/` |

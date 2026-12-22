@@ -2,8 +2,6 @@
 <resources>
     <string name="map_search">Najít vozidlo</string>
     <string name="map_search_hint">Linka, vlak nebo číslo vozu</string>
-    <string name="map_search_close">Zavřít hledání</string>
-    <string name="map_search_clear">Vymazat</string>
     <string name="map_search_empty">Teď nic takového nejede.</string>
     <string name="map_search_failed">Hledání se nepovedlo. Zkontrolujte připojení a zkuste to znovu.</string>
     <string name="map_search_train_numbers">Čísla vlaků</string>

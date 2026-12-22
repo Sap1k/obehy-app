@@ -1,6 +1,5 @@
 package cz.obehy.feature.departures
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,8 +62,8 @@ import cz.obehy.core.ui.components.LaterButton
 import cz.obehy.core.ui.components.NoticeCard
 import cz.obehy.core.ui.components.ObehyPullToRefresh
 import cz.obehy.core.ui.components.ScrollingChipRow
-import cz.obehy.core.ui.components.SegmentedRow
 import cz.obehy.core.ui.components.StateMessage
+import cz.obehy.core.ui.components.TappableRow
 import cz.obehy.core.ui.components.clock
 import cz.obehy.core.ui.components.limeFilterChipColors
 import cz.obehy.core.ui.components.rememberLineBadgeWidth
@@ -334,8 +333,8 @@ private fun LazyListScope.rows(
     days.forEach { (day, ofDay) ->
         if (day != startDay) item(key = "day-$day") { DayTitle(day, now.atZone(zone).toLocalDate()) }
         itemsIndexed(ofDay, key = { index, row -> row.key.ifEmpty { "$day-$index" } }) { index, row ->
-            SegmentedRow(index, ofDay.size, Modifier.animateItem(), card = true) {
-                DepartureRow(row, now, lineWidth, Modifier.clickable { onOpen(row) })
+            TappableRow(index, ofDay.size, onClick = { onOpen(row) }, Modifier.animateItem()) {
+                DepartureRow(row, now, lineWidth)
             }
         }
     }

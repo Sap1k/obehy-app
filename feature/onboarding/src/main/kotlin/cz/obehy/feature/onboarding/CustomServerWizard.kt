@@ -2,6 +2,10 @@ package cz.obehy.feature.onboarding
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,7 +57,15 @@ internal fun CustomServerWizard(
         modifier = modifier,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        AnimatedContent(targetState = wizard.stage(), label = "server wizard") { stage ->
+        val motion = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = wizard.stage(),
+            transitionSpec = {
+                fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) using
+                    SizeTransform { _, _ -> motion.defaultSpatialSpec() }
+            },
+            label = "server wizard",
+        ) { stage ->
             Column(
                 Modifier
                     .fillMaxWidth()

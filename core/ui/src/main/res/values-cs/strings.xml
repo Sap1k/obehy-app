@@ -28,6 +28,7 @@
     <string name="platform_changed">Změna nástupiště na %s</string>
     <string name="low_floor">Nízkopodlažní</string>
     <string name="back">Zpět</string>
+    <string name="search_clear">Vymazat</string>
     <string name="live">podle polohy</string>
     <string name="passed">projeto</string>
     <string name="notice_more">Zobrazit více</string>

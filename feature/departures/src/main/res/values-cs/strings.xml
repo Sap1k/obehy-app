@@ -2,7 +2,6 @@
 <resources>
     <string name="departures_title">Odjezdy</string>
     <string name="departures_search_hint">Hledat zastávku</string>
-    <string name="departures_search_clear">Vymazat</string>
     <string name="departures_search_failed">Zastávky se nepodařilo vyhledat.</string>
     <string name="departures_none">Žádná zastávka nenalezena</string>
     <string name="departures_retry">Zkusit znovu</string>
