@@ -6,12 +6,15 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import cz.obehy.core.data.AndroidLocalNetwork
 import cz.obehy.core.data.AndroidLocationRepository
 import cz.obehy.core.data.HISTORY_DATABASE
 import cz.obehy.core.data.HistoryDatabase
 import cz.obehy.core.data.JourneySearchDao
+import cz.obehy.core.data.LocalNetwork
 import cz.obehy.core.data.LocationRepository
 import cz.obehy.core.data.MotisServerChecker
+import cz.obehy.core.data.OwnServerAccess
 import cz.obehy.core.data.PinnedRouteDao
 import cz.obehy.core.data.PinnedRouteStore
 import cz.obehy.core.data.RoomPinnedRouteStore
@@ -36,6 +39,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpResponseValidator
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -98,8 +102,17 @@ object DataModule {
     @Singleton
     fun motisApi(
         settings: SettingsRepository,
+        access: OwnServerAccess,
         @Named("userAgent") userAgent: String,
-    ): MotisApi = MotisApi(apiClient(OkHttp.create(), MotisJson, userAgent)) { settings.current().motisUrl }
+    ): MotisApi {
+        val client =
+            apiClient(OkHttp.create(), MotisJson, userAgent).config {
+                HttpResponseValidator {
+                    handleResponseExceptionWithRequest { cause, _ -> access.requestFailed(cause) }
+                }
+            }
+        return MotisApi(client) { settings.current().motisUrl }
+    }
 
     /** Talks to the server being checked, not to the one in the settings. */
     @Provides
@@ -124,6 +137,9 @@ object DataModule {
 internal interface LocationModule {
     @Binds
     fun location(repository: AndroidLocationRepository): LocationRepository
+
+    @Binds
+    fun localNetwork(network: AndroidLocalNetwork): LocalNetwork
 
     @Binds
     fun searchHistory(store: RoomSearchHistoryStore): SearchHistoryStore

@@ -25,6 +25,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import cz.obehy.core.model.ThemeMode
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.feature.follow.JourneyFollower
+import cz.obehy.feature.onboarding.LocalNetworkNotice
 import cz.obehy.feature.onboarding.OnboardingScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
                         is AppState.Ready -> {
                             ObehyShell(s.mode, s.liveMap, openFollowed, onFollowedOpen = { openFollowed = false })
+                            LocalNetworkNotice()
                         }
                     }
                 }

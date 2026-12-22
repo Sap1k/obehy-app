@@ -46,6 +46,9 @@
     <string name="server_failed_places">It didn’t find any stops by name, or answered in a way we can’t read.</string>
     <string name="server_failed_stops">It didn’t list nearby stops in a way we can read.</string>
     <string name="server_failed_journeys">It couldn’t plan a journey in a way we can read. It may run an older MOTIS.</string>
+    <string name="server_blocked">This server is on your local network, which Oběhy isn’t allowed to use.</string>
+    <string name="server_allow">Allow</string>
+    <string name="server_not_now">Not now</string>
     <string name="server_retry">Try again</string>
     <string name="settings_theme">Appearance</string>
     <string name="settings_history">Your searches</string>

@@ -29,11 +29,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import cz.obehy.core.data.ServerCheckStep
 import cz.obehy.core.ui.ObehyTheme
 
@@ -50,8 +57,27 @@ internal fun CustomServerWizard(
     onEdit: () -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    onAnswer: () -> Unit,
+    onResume: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val network = rememberLocalNetworkAsk(onAnswer)
+    if (wizard is ServerWizard.Checking && wizard.asking) {
+        // Once, also when the phone is turned under the question.
+        var asked by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (!asked) {
+                asked = true
+                network.ask()
+            }
+        }
+    }
+    // Back from the settings, perhaps with it allowed.
+    val resumed by rememberUpdatedState(onResume)
+    LifecycleResumeEffect(Unit) {
+        resumed()
+        onPauseOrDispose {}
+    }
     ModalBottomSheet(
         onDismissRequest = onClose,
         modifier = modifier,
@@ -101,13 +127,13 @@ internal fun CustomServerWizard(
 
                     is ServerWizard.Failed -> {
                         StepList(wizard.step, failed = true)
-                        Text(stringResource(wizard.step.failure))
+                        Text(stringResource(if (wizard.blocked) R.string.server_blocked else wizard.step.failure))
                         Button(
-                            onClick = onRetry,
+                            onClick = if (wizard.blocked) network.grant else onRetry,
                             shapes = ButtonDefaults.shapes(),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(stringResource(R.string.server_retry))
+                            Text(stringResource(if (wizard.blocked) R.string.server_allow else R.string.server_retry))
                         }
                         TextButton(
                             onClick = onEdit,

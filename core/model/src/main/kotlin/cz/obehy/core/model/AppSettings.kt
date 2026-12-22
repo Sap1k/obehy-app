@@ -53,16 +53,18 @@ data class AppSettings(
     val isOnboarded: Boolean get() = onboardingFinished && mode != null
 
     private val provider get() = mode?.provider ?: RoutingProvider.Transitous
-    private val customServer get() = customMotisUrl.takeIf { mode == AppMode.MotisOnly }
+
+    /** The user's own server, while it's the one in use. */
+    val ownServer: String? get() = customMotisUrl.takeIf { mode == AppMode.MotisOnly }
 
     /** Which way to build what [experiment] asks about. */
     fun variant(experiment: Experiment): String = experiments[experiment] ?: experiment.variants.first()
 
     /** Where journeys are planned. */
-    val motisUrl: String get() = customServer ?: provider.baseUrl
+    val motisUrl: String get() = ownServer ?: provider.baseUrl
 
     /** Which server this is: stop IDs and search history belong to one server. */
-    val routingServer: String get() = customServer ?: provider.name
+    val routingServer: String get() = ownServer ?: provider.name
 }
 
 /**

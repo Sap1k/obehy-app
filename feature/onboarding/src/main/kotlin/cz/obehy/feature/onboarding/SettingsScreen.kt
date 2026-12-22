@@ -112,6 +112,8 @@ private fun SettingsDestination(
             onEdit = server::edit,
             onRetry = server::retry,
             onClose = server::close,
+            onAnswer = server::answered,
+            onResume = server::recheck,
         )
     }
 }

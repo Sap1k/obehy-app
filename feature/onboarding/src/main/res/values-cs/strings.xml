@@ -46,6 +46,9 @@
     <string name="server_failed_places">Nenašel žádné zastávky podle názvu, nebo odpověděl tak, že odpovědi nerozumíme.</string>
     <string name="server_failed_stops">Zastávky v okolí vypsal tak, že jim nerozumíme.</string>
     <string name="server_failed_journeys">Nenaplánoval cestu tak, abychom jí rozuměli. Možná běží na starším MOTIS.</string>
+    <string name="server_blocked">Server je v místní síti a Oběhy do ní nemají přístup.</string>
+    <string name="server_allow">Povolit</string>
+    <string name="server_not_now">Teď ne</string>
     <string name="server_retry">Zkusit znovu</string>
     <string name="settings_theme">Vzhled</string>
     <string name="settings_history">Vaše hledání</string>
