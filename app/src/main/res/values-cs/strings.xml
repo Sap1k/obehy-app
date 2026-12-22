@@ -4,4 +4,6 @@
     <string name="nav_departures">Odjezdy</string>
     <string name="nav_map">Mapa</string>
     <string name="nav_settings">Nastavení</string>
+    <string name="notice_update">Aktualizovat</string>
+    <string name="notice_later">Později</string>
 </resources>

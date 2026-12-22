@@ -181,15 +181,14 @@ class LiveMapRepository
                 val arrivals = side == BoardSide.Arrivals
                 when (source) {
                     LiveMapSource.Obehy -> {
-                        obehy
-                            .departures(
-                                stop.id,
-                                rows,
-                                arrivals,
-                                cursor,
-                                from = from?.takeIf { cursor == null }?.let(::offsetTime),
-                                group = group,
-                            ).toBoard(appLanguage(), side)
+                        val start = from?.takeIf { cursor == null }?.let(::offsetTime)
+                        val board =
+                            if (arrivals) {
+                                obehy.arrivals(stop.id, rows, cursor, start, group)
+                            } else {
+                                obehy.departures(stop.id, rows, cursor, start, group)
+                            }
+                        board.toBoard(appLanguage())
                     }
 
                     else -> {

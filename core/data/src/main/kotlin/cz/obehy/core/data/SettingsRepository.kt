@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import cz.obehy.core.model.AppMode
@@ -15,6 +16,7 @@ import cz.obehy.core.model.TransportType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -79,6 +81,22 @@ class SettingsRepository
             }
         }
 
+        /** Whether the message [id] from Oběhy was put off [since] then. */
+        suspend fun isNoticePutOff(
+            id: String,
+            since: Instant,
+        ): Boolean = store.data.first().let { it[NOTICE] == id && (it[NOTICE_PUT_OFF] ?: 0) > since.toEpochMilli() }
+
+        suspend fun putOffNotice(
+            id: String,
+            at: Instant,
+        ) {
+            store.edit {
+                it[NOTICE] = id
+                it[NOTICE_PUT_OFF] = at.toEpochMilli()
+            }
+        }
+
         /** The journey search options, remembered between searches. */
         val searchOptions: Flow<SearchOptions> =
             store.data.map { prefs ->
@@ -124,5 +142,7 @@ class SettingsRepository
             val ROUTED_TRANSFERS = booleanPreferencesKey("search_routed_transfers")
             val TRANSPORT_TYPES = stringSetPreferencesKey("search_transport_types")
             val RAILVIZ_SERVERS = stringSetPreferencesKey("railviz_servers")
+            val NOTICE = stringPreferencesKey("notice")
+            val NOTICE_PUT_OFF = longPreferencesKey("notice_put_off")
         }
     }

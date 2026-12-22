@@ -13,4 +13,9 @@ object AppModule {
     @Provides
     @Named("userAgent")
     fun userAgent(): String = "Obehy-Android/${BuildConfig.VERSION_NAME} (+https://obehy.cz)"
+
+    /** Which build this is: Oběhy's messages are for some of them. */
+    @Provides
+    @Named("build")
+    fun build(): Int = BuildConfig.VERSION_CODE
 }

@@ -14,3 +14,8 @@ dependencies {
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+// ApiContractTest keeps this file, which also names the app's version.
+tasks.test {
+    inputs.files("api-contract.json", "../../app/build.gradle.kts").withPathSensitivity(PathSensitivity.RELATIVE)
+}

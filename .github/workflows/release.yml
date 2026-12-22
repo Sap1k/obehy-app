@@ -1,0 +1,21 @@
+name: Release
+
+# A version tag (v1.2.3). For now this only checks that the version may go out (CLAUDE.md,
+# "Releasing"); it does not build or sign it yet.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The earlier versions' tags too.
+          fetch-depth: 0
+      - run: tools/check-release.sh "$GITHUB_REF_NAME"

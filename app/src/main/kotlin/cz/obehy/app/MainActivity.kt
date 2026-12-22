@@ -22,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import cz.obehy.core.data.AppNotices
 import cz.obehy.core.model.ThemeMode
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.feature.follow.JourneyFollower
@@ -35,6 +36,8 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var follower: JourneyFollower
 
+    @Inject lateinit var notices: AppNotices
+
     /** Raised when the followed journey's notification is tapped, until the shell has opened the journey. */
     private var openFollowed by mutableStateOf(false)
 
@@ -44,6 +47,8 @@ class MainActivity : ComponentActivity() {
         // Not again when the activity is rebuilt with the same intent (a rotation).
         if (savedInstanceState == null && JourneyFollower.opens(intent)) openFollowed = true
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { follower.keepShown() } }
+        // Whoever comes from the followed journey's notification is on their way: not now.
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { if (!openFollowed) notices.check() } }
         setContent {
             val app: AppViewModel = hiltViewModel()
             val theme by app.theme.collectAsStateWithLifecycle()
@@ -75,6 +80,7 @@ class MainActivity : ComponentActivity() {
                         is AppState.Ready -> {
                             ObehyShell(s.mode, s.liveMap, openFollowed, onFollowedOpen = { openFollowed = false })
                             LocalNetworkNotice()
+                            AppNoticeSheet(notices)
                         }
                     }
                 }

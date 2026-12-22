@@ -140,11 +140,8 @@ fun ObehyStops.toBoardStops(): List<BoardStop> {
 /** The modes of this stop place and of the rest of its group, as the API names them. */
 fun ObehyStop.allModes(): Set<String> = (modes + group.orEmpty().flatMap { it.modes }).toSet()
 
-/** This board ([side]: what it was asked for) for a stop sheet, its notices in [language]. */
-fun ObehyDepartures.toBoard(
-    language: String,
-    side: BoardSide = BoardSide.Departures,
-): StopBoard {
+/** This board for a stop sheet, its notices in [language]. */
+fun ObehyBoard.toBoard(language: String): StopBoard {
     val lat = stop.latitude
     val lon = stop.longitude
     return StopBoard(
@@ -156,7 +153,7 @@ fun ObehyDepartures.toBoard(
                 stop.allModes().mapTo(mutableSetOf(), ::obehyMode),
             ),
         departures =
-            (if (side == BoardSide.Arrivals) arrivals else departures).map { row ->
+            rows.map { row ->
                 val scheduled = instant(row.scheduled)
                 val live = row.punctuality != UNKNOWN && row.punctuality != CANCELLED
                 StopDeparture(
@@ -181,7 +178,11 @@ fun ObehyDepartures.toBoard(
                 )
             },
         at = instant(generatedAt),
-        side = side,
+        side =
+            when (this) {
+                is ObehyDepartures -> BoardSide.Departures
+                is ObehyArrivals -> BoardSide.Arrivals
+            },
         next = next,
         notices = alerts.filter { it.alertId in stopAlerts }.map { it.toAlert(language) },
         until = until?.let(::instant),

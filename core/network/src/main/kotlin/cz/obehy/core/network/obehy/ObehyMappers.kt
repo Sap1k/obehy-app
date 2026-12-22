@@ -139,7 +139,7 @@ private fun ObehyMarkedNote.toMarkedNote() =
 /** A calendar designation's icon (`jdf:X`, `jdf:1` … `jdf:7`, `jdf:+`): its day code is added to it. */
 private const val CALENDAR = "calendar"
 
-private fun Label.of(language: String) = if (language == "cs") cs else en
+fun Label.of(language: String) = if (language == "cs") cs else en
 
 private fun Connection.toConnection(stopName: String?) =
     TripConnection(

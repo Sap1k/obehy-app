@@ -90,21 +90,48 @@ data class ObehyGroupMember(
     val modes: List<String> = emptyList(),
 )
 
+/** A stop's board: what leaves, or what arrives. */
+sealed interface ObehyBoard {
+    val generatedAt: String
+    val stop: ObehyStop
+    val rows: List<ObehyDeparture>
+
+    /** Cursor for the rows after these. */
+    val next: String?
+    val alerts: List<Alert>
+
+    /** Of [alerts], the IDs of the stop's own. */
+    val stopAlerts: List<String>
+
+    /** How far ahead the API looked to fill the board. */
+    val until: String?
+}
+
 @Serializable
 data class ObehyDepartures(
-    val generatedAt: String,
-    val stop: ObehyStop,
+    override val generatedAt: String,
+    override val stop: ObehyStop,
     val departures: List<ObehyDeparture> = emptyList(),
-    /** On an arrivals board, its rows instead of [departures]. */
+    override val next: String? = null,
+    override val alerts: List<Alert> = emptyList(),
+    override val stopAlerts: List<String> = emptyList(),
+    override val until: String? = null,
+) : ObehyBoard {
+    override val rows get() = departures
+}
+
+@Serializable
+data class ObehyArrivals(
+    override val generatedAt: String,
+    override val stop: ObehyStop,
     val arrivals: List<ObehyDeparture> = emptyList(),
-    /** Cursor for the rows after these. */
-    val next: String? = null,
-    val alerts: List<Alert> = emptyList(),
-    /** Of [alerts], the IDs of the stop's own. */
-    val stopAlerts: List<String> = emptyList(),
-    /** How far ahead the API looked to fill the board. */
-    val until: String? = null,
-)
+    override val next: String? = null,
+    override val alerts: List<Alert> = emptyList(),
+    override val stopAlerts: List<String> = emptyList(),
+    override val until: String? = null,
+) : ObehyBoard {
+    override val rows get() = arrivals
+}
 
 @Serializable
 data class ObehyDeparture(

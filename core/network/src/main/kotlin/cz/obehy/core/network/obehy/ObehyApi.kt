@@ -6,6 +6,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
@@ -97,27 +98,41 @@ class ObehyApi(
             }.body()
 
     /**
-     * A stop place's next [limit] departures, or with [arrivals] its arrivals; from [cursor] on (a
-     * board's `next`), or from [from] (ISO 8601 with an offset) rather than now. With [group], a
-     * station and the stop in front of it are one board.
+     * A stop place's next [limit] departures; from [cursor] on (a board's `next`), or from [from]
+     * (ISO 8601 with an offset) rather than now. With [group], a station and the stop in front of
+     * it are one board.
      */
     suspend fun departures(
         locationId: String,
         limit: Int,
-        arrivals: Boolean = false,
         cursor: String? = null,
         from: String? = null,
         group: Boolean = false,
-    ): ObehyDepartures =
-        client
-            .get(
-                "${baseUrl}stop-places/${locationId.encodeURLPathPart()}/" + if (arrivals) "arrivals" else "departures",
-            ) {
-                parameter("limit", limit)
-                cursor?.let { parameter("cursor", it) }
-                from?.let { parameter("from", it) }
-                if (group) parameter("group", true)
-            }.body()
+    ): ObehyDepartures = board("departures", locationId, limit, cursor, from, group).body()
+
+    /** A stop place's next [limit] arrivals, asked for as [departures] are. */
+    suspend fun arrivals(
+        locationId: String,
+        limit: Int,
+        cursor: String? = null,
+        from: String? = null,
+        group: Boolean = false,
+    ): ObehyArrivals = board("arrivals", locationId, limit, cursor, from, group).body()
+
+    private suspend fun board(
+        side: String,
+        locationId: String,
+        limit: Int,
+        cursor: String?,
+        from: String?,
+        group: Boolean,
+    ): HttpResponse =
+        client.get("${baseUrl}stop-places/${locationId.encodeURLPathPart()}/$side") {
+            parameter("limit", limit)
+            cursor?.let { parameter("cursor", it) }
+            from?.let { parameter("from", it) }
+            if (group) parameter("group", true)
+        }
 
     /**
      * A train's composition from the stop [from] (default: its next stop). The API asks its source
@@ -148,6 +163,10 @@ class ObehyApi(
                 from?.let { parameter("from", it) }
                 to?.let { parameter("to", it) }
             }.body()
+
+    /** What Oběhy has to say to those with this [build] of the app, if anything. */
+    suspend fun notice(build: Int): ObehyNoticeAnswer =
+        client.get("${baseUrl}app/notice") { parameter("build", build) }.body()
 
     /** A trip ID's `%` is part of the ID: it goes out encoded again, or the ID names another trip. */
     private fun tripUrl(

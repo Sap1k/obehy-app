@@ -128,6 +128,22 @@ Judge smoothness on the `profile` build (`./gradlew :app:assembleProfile`, then
 `app/build/outputs/apk/profile/app-profile.apk`): a release build signed with the debug key. Debug
 builds run Compose far too slowly to tell.
 
+## Releasing
+
+Old versions stay on phones, so the API's repository keeps what each released one asks and reads, and its
+CI fails when the API no longer gives it.
+
+- `core/network/api-contract.json` is that list for this version. `ApiContractTest` writes it from `ObehyApi`
+  and the DTOs; when it fails, commit the rewritten file. A new `ObehyApi` function needs its request there.
+- Every public release has a `versionCode` one higher, and its own `versionName` (`app/build.gradle.kts`).
+
+In this order: raise the version and run the tests; in the API's repository run
+`uv run obehy api add-app-release ../app/core/network/api-contract.json` and push it; push the app; tag it
+`v<versionName>` and push the tag, which `release.yml` checks (`tools/check-release.sh`).
+
+What an old build is told when something in it stops working is a notice in the API's repository
+(`app-notices-v1.toml`), shown by `AppNoticeSheet`.
+
 ## Never
 
 - add a dependency or version anywhere but `gradle/libs.versions.toml`;

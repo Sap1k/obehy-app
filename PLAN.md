@@ -159,6 +159,8 @@ Refresh/replanning uses MOTIS (re-plan / `trip` endpoint) and never runs in-hous
 - **M2 Boards:** built, see "Departures tab" above. Grouped nearby boards come later.
 - **M3 Live map:** built, see "Live map (M3)" above.
 - **M4:** saved journeys with MOTIS refresh are built; disruption notifications and the Play release are not.
+- **Old versions:** built 2026-12-22. The app asks Oběhy at start whether something stopped working in its build and says so in
+  a sheet; the API is checked against every released build (CLAUDE.md, "Releasing").
 - **Open design questions** (`Experiment`, picked in Settings on debug builds; "A" ships): the ride swipe, how
   delay history is drawn, the shared picture. Settle each, then delete the entry and the variants that lost.
 

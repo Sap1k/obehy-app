@@ -1,6 +1,5 @@
 package cz.obehy.core.network
 
-import cz.obehy.core.model.BoardSide
 import cz.obehy.core.model.BoardSource
 import cz.obehy.core.model.Mode
 import cz.obehy.core.network.motis.MotisApi
@@ -69,7 +68,7 @@ class BoardApiTest {
             val board =
                 obehy("obehy/departures-group.json")
                     .departures("czptt:stop:CZ:57076", 3, from = "2026-12-07T07:00:00Z", group = true)
-                    .toBoard("en", BoardSide.Departures)
+                    .toBoard("en")
 
             val request = seen.single().url
             assertEquals("/api/v1/stop-places/czptt:stop:CZ:57076/departures", request.encodedPath.replace("%3A", ":"))
