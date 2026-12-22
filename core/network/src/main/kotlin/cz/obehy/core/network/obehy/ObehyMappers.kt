@@ -28,7 +28,7 @@ import java.time.OffsetDateTime
 /**
  * [stops] with what only Oběhy knows about each: its place in Oběhy's timetable, for the train's
  * composition, the request stops MOTIS can't say and the station boards' platforms. [sequences] are
- * the Oběhy API's answer of which call each stop is (by stop key, `EnrichedLeg.stopSequences`); a stop
+ * the Oběhy API's answer of which call each stop is (by stop key, `TripMatch.stopSequences`); a stop
  * without one stays as it is.
  */
 fun ObehyTrip.addedTo(
@@ -42,60 +42,86 @@ fun ObehyTrip.addedTo(
             val request = if ("request_stop" in call.flags) setOf(CallFlag.RequestStop) else emptySet()
             stop.copy(sequence = call.sequence, flags = stop.flags + request)
         }
-    return boardPlatforms(placed)
+    return placed.withPlatforms(calls.mapNotNull { it.boardPlatform() })
 }
 
+private fun TripCall.boardPlatform() = livePlatform?.let { ObehyLivePlatform(sequence, platform, it, liveSector) }
+
 /**
- * [stops], already placed in this trip ([addedTo]), with the platforms station boards show now: MOTIS
- * has no sectors, and can't say a platform its feed has no stop for.
+ * These stops, already placed in the trip ([addedTo]), with the platforms station boards show now:
+ * MOTIS has no sectors, and can't say a platform its feed has no stop for.
  */
-fun ObehyTrip.boardPlatforms(stops: List<TripStop>): List<TripStop> {
-    val bySequence = calls.associateBy { it.sequence }
-    return stops.map { stop ->
-        val shown = stop.sequence?.let(bySequence::get)
-        val platform = shown?.livePlatform ?: return@map stop
+fun List<TripStop>.withPlatforms(platforms: List<ObehyLivePlatform>): List<TripStop> {
+    val bySequence = platforms.associateBy { it.sequence }
+    return map { stop ->
+        val shown = stop.sequence?.let(bySequence::get) ?: return@map stop
         val planned = stop.call.scheduledTrack ?: shown.platform
-        stop.copy(call = stop.call.copy(track = platform, scheduledTrack = planned, sector = shown.liveSector))
+        stop.copy(
+            call = stop.call.copy(track = shown.livePlatform, scheduledTrack = planned, sector = shown.liveSector),
+        )
     }
 }
 
-/** This trip's details in [language], for a journey riding from [boarding] to [alighting] (calls of the trip). */
+/** This trip's details in [language], for a journey riding from the call [board] to [alight] (sequences). */
 fun ObehyTrip.toTripInfo(
     language: String,
-    boarding: TripCall? = null,
-    alighting: TripCall? = null,
+    board: Int? = null,
+    alight: Int? = null,
 ): TripInfo =
     TripInfo(
         tripId = tripId,
         serviceDate = serviceDate,
-        cancelled = realtime?.lifecycle == "cancelled",
-        vehicles = vehicles.filter { it.physical }.map { it.traits.toVehicleInfo() },
+        cancelled = realtime.cancelled,
+        vehicles = vehicles.toVehicleInfos(),
         notes =
             TripNotes(
                 operates = notes.operates.map { it.toMarkedNote() },
                 marked = notes.marked.map { it.toMarkedNote() },
                 long = notes.long,
             ),
-        connections = connections.map { connection -> connection.toConnection(callName(connection.atSequence)) },
-        alerts = alerts.filter { it.concerns(tripId) }.map { it.toAlert(language) },
+        connections = connections.map { connection -> connection.toConnection(call(connection.atSequence)?.name) },
+        alerts = alerts.toAlerts(tripId, language),
         hasComposition = composition,
-        boardingLocationId = boarding?.locationId,
-        boardingSequence = boarding?.sequence,
-        alightingLocationId = alighting?.locationId,
-        positions =
-            vehicles.mapNotNull { vehicle ->
-                val lat = vehicle.latitude
-                val lon = vehicle.longitude
-                if (lat != null && lon != null) {
-                    val seenAt = OffsetDateTime.parse(vehicle.positionAt ?: vehicle.lastSeen).toInstant()
-                    VehiclePosition(LatLon(lat, lon), vehicle.bearing, seenAt = seenAt)
-                } else {
-                    null
-                }
-            },
+        boardingLocationId = call(board)?.locationId,
+        boardingSequence = board,
+        alightingLocationId = call(alight)?.locationId,
+        positions = vehicles.toPositions(),
     )
 
-private fun ObehyTrip.callName(sequence: Int?) = calls.firstOrNull { it.sequence == sequence }?.name
+/** These details as they are now ([live]), in [language]. */
+fun TripInfo.updated(
+    live: ObehyTripLive,
+    language: String,
+): TripInfo =
+    copy(
+        cancelled = live.realtime.cancelled,
+        vehicles = live.vehicles.toVehicleInfos(),
+        alerts = live.alerts.toAlerts(tripId, language),
+        positions = live.vehicles.toPositions(),
+    )
+
+private val TripRealtime?.cancelled get() = this?.lifecycle == "cancelled"
+
+private fun List<TripVehicle>.toVehicleInfos() = filter { it.physical }.map { it.traits.toVehicleInfo() }
+
+private fun List<Alert>.toAlerts(
+    tripId: String,
+    language: String,
+) = filter { it.concerns(tripId) }.map { it.toAlert(language) }
+
+private fun List<TripVehicle>.toPositions() =
+    mapNotNull { vehicle ->
+        val lat = vehicle.latitude
+        val lon = vehicle.longitude
+        if (lat != null && lon != null) {
+            val seenAt = OffsetDateTime.parse(vehicle.positionAt ?: vehicle.lastSeen).toInstant()
+            VehiclePosition(LatLon(lat, lon), vehicle.bearing, seenAt = seenAt)
+        } else {
+            null
+        }
+    }
+
+private fun ObehyTrip.call(sequence: Int?) = sequence?.let { asked -> calls.firstOrNull { it.sequence == asked } }
 
 private fun VehicleTraits.toVehicleInfo() =
     TripVehicleInfo(

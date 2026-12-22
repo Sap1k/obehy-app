@@ -577,7 +577,13 @@ internal class MapViewModel
                         ?.let { id -> launch { loadFacts(id) } }
                     var compositionAsked = false
                     while (true) {
-                        val detail = trips.opened(trip)
+                        val detail =
+                            trips.opened(
+                                trip,
+                                state.value.selection
+                                    ?.takeIf { it.trip == trip }
+                                    ?.detail,
+                            )
                         update { state ->
                             val now = state.selection?.takeIf { it.trip == trip } ?: return@update state
                             val boarded = detail.getOrNull()?.boardingAt(now.from)

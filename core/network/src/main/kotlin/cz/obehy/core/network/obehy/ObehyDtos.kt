@@ -7,80 +7,42 @@ import kotlinx.serialization.Serializable
 // ISO 8601 with the Prague offset. Mirrors src/obehy/api/schema.py in the obehy repository.
 
 @Serializable
-data class EnrichLegRequest(
-    /** The leg's MOTIS `tripId`, verbatim. */
+data class TripMatchRequest(
+    /** The MOTIS `tripId`, verbatim. */
     val tripId: String,
+    /** The MOTIS trip's stop IDs in order: the answer says which Oběhy call each is. */
+    val stopIds: List<String>,
     val fromStopId: String? = null,
     val toStopId: String? = null,
-    /** The MOTIS trip's stop IDs in order: the answer says which Oběhy call each is. */
-    val stopIds: List<String> = emptyList(),
 )
 
+/** The Oběhy trip a MOTIS trip is; [trip] is null where Oběhy has none. */
 @Serializable
-data class EnrichRequest(
-    val legs: List<EnrichLegRequest>,
-)
-
-@Serializable
-data class Enrichment(
-    val releaseId: String,
-    val generatedAt: String,
-    val legs: List<EnrichedLeg>,
-)
-
-@Serializable
-enum class EnrichOutcome {
-    @SerialName("resolved")
-    Resolved,
-
-    @SerialName("not_running")
-    NotRunning,
-
-    @SerialName("not_found")
-    NotFound,
-
-    @SerialName("ambiguous")
-    Ambiguous,
-
-    @SerialName("unknown_dataset")
-    UnknownDataset,
-
-    @SerialName("malformed")
-    Malformed,
-}
-
-@Serializable
-data class EnrichedLeg(
-    val motisTripId: String,
-    val outcome: EnrichOutcome,
-    val detail: String? = null,
-    val trip: TripRef? = null,
-    val journey: JourneyKey? = null,
-    val line: Line? = null,
-    val agency: String? = null,
-    val tripShortName: String? = null,
-    val headsign: String? = null,
-    val realtime: TripRealtime? = null,
-    val vehicles: List<TripVehicle> = emptyList(),
-    val composition: Boolean = false,
-    val calls: List<TripCall> = emptyList(),
-    /** Whether [calls] are the leg's span (boarding to alighting), not the whole trip. */
-    val legCalls: Boolean = false,
+data class TripMatch(
+    val trip: ObehyTrip? = null,
     /** Per asked stop ID, the sequence of the Oběhy call it is (by stop key, in order); null: none. */
     val stopSequences: List<Int?> = emptyList(),
+    /** The calls ridden between, when both were found. */
+    val boardSequence: Int? = null,
+    val alightSequence: Int? = null,
+)
+
+/** What changes on a trip while it runs. */
+@Serializable
+data class ObehyTripLive(
+    val realtime: TripRealtime? = null,
+    val vehicles: List<TripVehicle> = emptyList(),
+    val platforms: List<ObehyLivePlatform> = emptyList(),
     val alerts: List<Alert> = emptyList(),
 )
 
+/** What the station board shows now for the call [sequence]; [platform] is the scheduled one. */
 @Serializable
-data class TripRef(
-    val tripId: String,
-    val serviceDate: String,
-)
-
-@Serializable
-data class JourneyKey(
-    val namespace: String,
-    val key: String,
+data class ObehyLivePlatform(
+    val sequence: Int,
+    val platform: String? = null,
+    val livePlatform: String,
+    val liveSector: String? = null,
 )
 
 @Serializable

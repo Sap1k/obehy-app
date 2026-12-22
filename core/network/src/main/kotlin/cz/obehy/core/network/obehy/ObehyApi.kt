@@ -15,18 +15,19 @@ class ObehyApi(
     private val client: HttpClient,
     private val baseUrl: String = DEFAULT_BASE_URL,
 ) {
-    /**
-     * What Oběhy knows of the trips of MOTIS legs, one answer per leg in the order asked. At
-     * most [MAX_LEGS] legs per call.
-     */
-    suspend fun enrich(legs: List<EnrichLegRequest>): Enrichment {
-        require(legs.size in 1..MAX_LEGS) { "1 to $MAX_LEGS legs, not ${legs.size}" }
-        return client
-            .post("${baseUrl}journeys/enrich") {
+    /** The Oběhy trip a MOTIS trip is, whole, with which of its calls each MOTIS stop is. */
+    suspend fun match(request: TripMatchRequest): TripMatch =
+        client
+            .post("${baseUrl}trips/match") {
                 contentType(ContentType.Application.Json)
-                setBody(EnrichRequest(legs))
+                setBody(request)
             }.body()
-    }
+
+    /** What changes on a trip while it runs, for one already here. */
+    suspend fun live(
+        tripId: String,
+        serviceDate: String,
+    ): ObehyTripLive = client.get("${tripUrl(tripId, serviceDate)}/live").body()
 
     /**
      * A trip on a service date, whole, with its calls, notes and what's live on it. [include] asks
@@ -157,10 +158,7 @@ class ObehyApi(
     companion object {
         const val DEFAULT_BASE_URL = "https://obehy.cz/api/v1/"
 
-        /** The API's `enrich_legs_max` (src/obehy/data/api/api-v1.toml). */
-        const val MAX_LEGS = 60
-
-        /** The API's `vehicles.bbox_max_deg2`. */
+        /** The API's `vehicles.bbox_max_deg2` (src/obehy/data/api/api-v1.toml). */
         const val BBOX_MAX_DEG2 = 4.0
 
         /** The API's `vehicles.limit`: a box answering this many may be missing some. */

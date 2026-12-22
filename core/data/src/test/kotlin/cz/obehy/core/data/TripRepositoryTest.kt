@@ -1,6 +1,8 @@
 package cz.obehy.core.data
 
 import cz.obehy.core.model.AppMode
+import cz.obehy.core.model.LatLon
+import cz.obehy.core.model.TripRef
 import cz.obehy.core.network.MotisJson
 import cz.obehy.core.network.ObehyJson
 import cz.obehy.core.network.apiClient
@@ -15,7 +17,6 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,14 +44,14 @@ private fun call(
 ) = """{"sequence":$sequence,"location_id":"o$name","name":"$name","status":"scheduled",
     "scheduled_departure":"2026-11-04T21:00:00+01:00"}"""
 
-private val ENRICHED =
-    """{"release_id":"r","generated_at":"2026-11-04T21:00:00+01:00","legs":[{"motis_trip_id":"m",
-    "outcome":"resolved","trip":{"trip_id":"o","service_date":"2026-11-04"},"leg_calls":true,
-    "calls":[${call(20, "b")},${call(30, "c")}],"stop_sequences":[10,20,30,40]}]}"""
-
 private val OBEHY_TRIP =
     """{"trip_id":"o","service_date":"2026-11-04","composition":true,
     "calls":[${call(10, "a")},${call(20, "b")},${call(30, "c")},${call(40, "d")}]}"""
+
+private val MATCH =
+    """{"trip":$OBEHY_TRIP,"stop_sequences":[10,20,30,40],"board_sequence":20,"alight_sequence":30}"""
+
+private const val LIVE = """{"vehicles":[],"platforms":[],"alerts":[]}"""
 
 private val HISTORY =
     """{"since":"2026-10-21","until":"2026-11-04","cancelled":1,
@@ -62,7 +63,7 @@ class TripRepositoryTest {
     private val asked = mutableListOf<String>()
     private var obehyWorks = true
     private var motisTrip = MOTIS_TRIP
-    private var obehyTrip = OBEHY_TRIP
+    private var live = LIVE
     private var historyStatus = HttpStatusCode.OK
 
     private val repository =
@@ -86,8 +87,8 @@ class TripRepositoryTest {
                                 respond("{}", HttpStatusCode.InternalServerError, JSON)
                             }
 
-                            request.url.encodedPath.endsWith("enrich") -> {
-                                respond(ENRICHED, HttpStatusCode.OK, JSON)
+                            request.url.encodedPath.endsWith("trips/match") -> {
+                                respond(MATCH, HttpStatusCode.OK, JSON)
                             }
 
                             request.url.encodedPath.endsWith("history") -> {
@@ -95,8 +96,13 @@ class TripRepositoryTest {
                                 respond(HISTORY, historyStatus, JSON)
                             }
 
+                            request.url.encodedPath.endsWith("live") -> {
+                                respond(live, HttpStatusCode.OK, JSON)
+                            }
+
                             else -> {
-                                respond(obehyTrip, HttpStatusCode.OK, JSON)
+                                asked += request.url.encodedQuery
+                                respond(OBEHY_TRIP, HttpStatusCode.OK, JSON)
                             }
                         }
                     },
@@ -140,7 +146,7 @@ class TripRepositoryTest {
             assertEquals(listOf("a", "b", "c", "d"), trip.stops.map { it.call.name })
             assertEquals(1..3, trip.boarded)
             assertNull(trip.info)
-            assertTrue(asked.none { "enrich" in it || "trips" in it })
+            assertTrue(asked.none { "trips" in it })
         }
 
     @Test
@@ -150,6 +156,7 @@ class TripRepositoryTest {
 
             val trip = load("b", "c")
 
+            assertEquals(1, asked.count { "/v1/trips" in it })
             assertEquals(20, trip.stops[trip.boarded!!.first].sequence)
             assertEquals(1..2, trip.boarded)
             assertEquals("ob", trip.info!!.boardingLocationId)
@@ -194,7 +201,9 @@ class TripRepositoryTest {
 
             assertEquals(1..2, fresh.boarded)
             assertEquals("ob", fresh.info!!.boardingLocationId)
-            assertFalse(asked.any { it.endsWith("enrich") })
+            // Only what changes: the trip itself is here already.
+            assertEquals("/api/v1/trips/o/2026-11-04/live", asked.single { "trips" in it })
+            assertTrue(fresh.info!!.hasComposition)
         }
 
     @Test
@@ -205,17 +214,28 @@ class TripRepositoryTest {
             assertNull(trip.stops[1].call.platformName)
 
             motisTrip = MOTIS_TRIP.replace(""""stopId":"b"""", """"stopId":"b:board:2:3"""")
-            obehyTrip =
-                OBEHY_TRIP.replace(
-                    """"name":"b",""",
-                    """"name":"b","platform":"1/1","live_platform":"2/3","live_sector":"J",""",
-                )
+            live =
+                """{"platforms":[{"sequence":20,"platform":"1/1","live_platform":"2/3","live_sector":"J"}]}"""
             val fresh = repository.refresh(trip, "m").getOrThrow()
 
             assertEquals(20, fresh.stops[1].sequence)
             assertEquals("2/3J", fresh.stops[1].call.platformName)
             assertTrue(fresh.stops[1].call.trackChanged)
             assertNull(fresh.stops[2].call.platformName)
+        }
+
+    @Test
+    fun `a trip opened on the map keeps its path when asked again, without fetching it`() =
+        runTest {
+            val ref = TripRef.Obehy("o", "2026-11-04")
+            val first = repository.opened(ref).getOrThrow()
+            assertTrue("shape" in asked.last())
+            val path = listOf(LatLon(50.0, 14.0), LatLon(50.1, 14.1))
+
+            val again = repository.opened(ref, first.copy(ride = first.ride.copy(path = path))).getOrThrow()
+
+            assertEquals("include=run", asked.last())
+            assertEquals(path, again.ride.path)
         }
 
     @Test

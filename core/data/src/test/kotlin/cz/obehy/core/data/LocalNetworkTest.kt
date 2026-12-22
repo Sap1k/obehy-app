@@ -1,21 +1,15 @@
 package cz.obehy.core.data
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import cz.obehy.core.model.AppMode
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.net.InetAddress
 
 class LocalNetworkTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private class Network(
         override var isAllowed: Boolean,
         private val place: ServerPlace,
@@ -92,12 +86,7 @@ class LocalNetworkTest {
     @Test
     fun `the user is told when their own server is blocked, until it's allowed or dismissed`() =
         runTest {
-            val settings =
-                SettingsRepository(
-                    PreferenceDataStoreFactory.create(scope = backgroundScope) {
-                        folder.root.resolve("settings.preferences_pb")
-                    },
-                )
+            val settings = SettingsRepository(MemoryPreferences())
             val network = Network(false, ServerPlace.Local)
             val access = OwnServerAccess(settings, network)
             settings.setMode(AppMode.MotisOnly)

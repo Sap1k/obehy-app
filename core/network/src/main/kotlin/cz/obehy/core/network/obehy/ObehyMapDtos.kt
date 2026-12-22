@@ -15,10 +15,6 @@ data class ObehyVehicles(
 data class ObehyVehicle(
     /** The registry's ID when the source vehicle is bound to one, else `<source>:<source_vehicle_id>`. */
     val vehicleId: String,
-    val feed: String,
-    val source: String,
-    /** running, positioning, layover, unmatched or not_in_service. */
-    val state: String,
     val lastSeen: String,
     /** The source time of the position: a client keeps a newer one it already has. */
     val positionAt: String? = null,
@@ -35,8 +31,8 @@ data class ObehyVehicle(
     val delayMin: Int? = null,
     /** early, on_time, late, very_late, unknown or cancelled: decided by the API. */
     val punctuality: String = UNKNOWN,
-    val traits: VehicleTraits = VehicleTraits(),
-    val sources: List<String> = emptyList(),
+    /** In a search and on [ObehyVehicleDetail]; the map's own vehicles come without. */
+    val traits: VehicleTraits? = null,
     /** Metres from `near`, when a search gives it. */
     val distanceM: Int? = null,
 )

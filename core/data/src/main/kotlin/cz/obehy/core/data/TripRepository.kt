@@ -10,15 +10,14 @@ import cz.obehy.core.model.TripRef
 import cz.obehy.core.model.TripStop
 import cz.obehy.core.network.motis.MotisApi
 import cz.obehy.core.network.motis.toTrip
-import cz.obehy.core.network.obehy.EnrichLegRequest
-import cz.obehy.core.network.obehy.EnrichOutcome
-import cz.obehy.core.network.obehy.EnrichedLeg
 import cz.obehy.core.network.obehy.ObehyApi
+import cz.obehy.core.network.obehy.TripMatchRequest
 import cz.obehy.core.network.obehy.addedTo
-import cz.obehy.core.network.obehy.boardPlatforms
 import cz.obehy.core.network.obehy.toDomain
 import cz.obehy.core.network.obehy.toTripDetail
 import cz.obehy.core.network.obehy.toTripInfo
+import cz.obehy.core.network.obehy.updated
+import cz.obehy.core.network.obehy.withPlatforms
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineDispatcher
@@ -133,16 +132,11 @@ class TripRepository
                     // Which Oběhy call each stop is was settled when the trip opened.
                     val stops = TripDetail.stopsOf(ride).keepingFrom(trip)
                     val info = trip.info
-                    val fresh = info?.let { runCatching { obehy.trip(it.tripId, it.serviceDate) }.getOrNull() }
+                    val live = info?.let { runCatching { obehy.live(it.tripId, it.serviceDate) }.getOrNull() }
                     trip.copy(
                         ride = trip.ride.copy(cancelled = ride.cancelled, alerts = ride.alerts),
-                        stops = fresh?.boardPlatforms(stops) ?: stops,
-                        info =
-                            fresh?.toTripInfo(appLanguage())?.copy(
-                                boardingLocationId = info.boardingLocationId,
-                                boardingSequence = info.boardingSequence,
-                                alightingLocationId = info.alightingLocationId,
-                            ) ?: info,
+                        stops = live?.let { stops.withPlatforms(it.platforms) } ?: stops,
+                        info = live?.let { info.updated(it, appLanguage()) } ?: info,
                     )
                 }
             }
@@ -163,14 +157,20 @@ class TripRepository
         /**
          * A trip opened on the live map, by the reference its source gave: an Oběhy trip from Oběhy
          * alone (its run and path included), a MOTIS one from MOTIS with Oběhy's details on top in
-         * the modes that have them. Asked again to refresh it.
+         * the modes that have them. Asked again to refresh it, with the trip [shown], whose path is kept.
          */
-        suspend fun opened(ref: TripRef): Result<TripDetail> =
+        suspend fun opened(
+            ref: TripRef,
+            shown: TripDetail? = null,
+        ): Result<TripDetail> =
             when (ref) {
                 is TripRef.Obehy -> {
                     runCatching {
                         withContext(computation) {
-                            obehy.trip(ref.tripId, ref.serviceDate, listOf("shape", "run")).toTripDetail(appLanguage())
+                            // The path doesn't change while the trip runs, and it's large.
+                            val include = if (shown == null) listOf("shape", "run") else listOf("run")
+                            val trip = obehy.trip(ref.tripId, ref.serviceDate, include).toTripDetail(appLanguage())
+                            if (shown == null) trip else trip.copy(ride = trip.ride.copy(path = shown.ride.path))
                         }
                     }
                 }
@@ -185,13 +185,12 @@ class TripRepository
                 }
             }
 
-        /** [trip] with where Oběhy last saw its vehicles; as it is if that can't be had. */
+        /** [trip] with what Oběhy has live on it, its vehicles' positions above all; as it is if that can't be had. */
         suspend fun positions(trip: TripDetail): TripDetail {
             val info = trip.info ?: return trip
             return runCatching {
                 withContext(computation) {
-                    val fresh = obehy.trip(info.tripId, info.serviceDate).toTripInfo(appLanguage())
-                    trip.copy(info = info.copy(positions = fresh.positions))
+                    trip.copy(info = info.updated(obehy.live(info.tripId, info.serviceDate), appLanguage()))
                 }
             }.getOrDefault(trip)
         }
@@ -229,32 +228,21 @@ class TripRepository
             plain: TripDetail,
             request: TripRequest,
         ): TripDetail? {
-            val leg = resolved(request, plain.stops) ?: return null
-            val ref = leg.trip ?: return null
-            val trip = obehy.trip(ref.tripId, ref.serviceDate)
-            val stops = trip.addedTo(plain.stops, leg.stopSequences)
-            val ridden = leg.calls.takeIf { leg.legCalls }
-            val info = trip.toTripInfo(appLanguage(), ridden?.firstOrNull(), ridden?.lastOrNull())
-            return plain.copy(stops = stops, info = info)
-        }
-
-        private suspend fun resolved(
-            request: TripRequest,
-            stops: List<TripStop>,
-        ): EnrichedLeg? =
-            obehy
-                .enrich(
-                    listOf(
-                        EnrichLegRequest(
-                            request.motisTripId,
-                            request.fromStopId,
-                            request.toStopId,
-                            stopIds = stops.map { it.call.stopId.orEmpty() },
-                        ),
+            val found =
+                obehy.match(
+                    TripMatchRequest(
+                        request.motisTripId,
+                        stopIds = plain.stops.map { it.call.stopId.orEmpty() },
+                        fromStopId = request.fromStopId,
+                        toStopId = request.toStopId,
                     ),
-                ).legs
-                .firstOrNull()
-                ?.takeIf { it.outcome == EnrichOutcome.Resolved }
+                )
+            val trip = found.trip ?: return null
+            return plain.copy(
+                stops = trip.addedTo(plain.stops, found.stopSequences),
+                info = trip.toTripInfo(appLanguage(), found.boardSequence, found.alightSequence),
+            )
+        }
 
         private fun List<TripStop>.span(
             fromStopId: String?,

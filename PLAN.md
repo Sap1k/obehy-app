@@ -58,14 +58,14 @@ visible features and defaults. Repositories, models and the enrichment pipeline 
 │ Resolved | Unavailable | Pending) · EnrichItineraries use case             │
 ├─ data ─────────────────────────────────────────────────────────────────────┤
 │ RoutingRepository ── MotisClient (base URL = Transitous | motis.obehy.cz)  │
-│ ObehyRepository ──── ObehyClient (/api/v1, incl. new /journeys/enrich)     │
+│ ObehyRepository ──── ObehyClient (/api/v1, incl. new /trips/match)         │
 │ SettingsRepository (DataStore) · Room (recent places, saved journeys)      │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Pipeline: `MOTIS /api/v5/plan` → map to domain `Itinerary` → render immediately → in parallel,
-`POST /api/v1/journeys/enrich` with every transit leg's MOTIS `tripId` → merge per leg into
-`StateFlow` → UI updates. Unresolved legs keep MOTIS data with a quiet "no Oběhy detail" marker.
+Pipeline: `MOTIS /api/v5/plan` → map to domain `Itinerary` → render. Opening a ride asks
+`POST /api/v1/trips/match` with its MOTIS `tripId` and stops → the whole Oběhy trip and which call
+each stop is, added to MOTIS's. A trip Oběhy has none of keeps MOTIS data alone.
 Refresh/replanning uses MOTIS (re-plan / `trip` endpoint) and never runs in-house.
 
 ### Stack
@@ -88,11 +88,10 @@ Refresh/replanning uses MOTIS (re-plan / `trip` endpoint) and never runs in-hous
 
 ### Backend (`sap1k/obehy`, same branch name)
 
-1. **Done** (obehy `claude/awesome-allen-3hjyfu`): `POST /api/v1/journeys/enrich`, body
-   `{legs: [{trip_id, from_stop_id?, to_stop_id?}]}` (≤ 60), all MOTIS IDs verbatim. Per leg:
-   `outcome` (`resolved` | `not_running` | `not_found` | `ambiguous` | `unknown_dataset` |
-   `malformed`), with the trip, journey, line, realtime, vehicles, composition flag, alerts and
-   the leg's calls (`leg_calls` tells whether they were trimmed to boarding→alighting).
+1. **Done**, replaced 2026-12-22: `journeys/enrich` answered every leg of a page of journeys, but
+   the app only ever opens one trip. `POST /api/v1/trips/match`, body `{trip_id, stop_ids,
+   from_stop_id?, to_stop_id?}`, all MOTIS IDs verbatim, answers the whole trip (or null and a
+   `reason` for logs), the call each stop is, and the calls ridden between.
 2. Mapping lives in `src/obehy/data/api/motis-datasets-v1.toml`: Transitous tag
    `cz-CZPTT` → feed `czptt` (direct trip_id), `cz-JDF-merged` → `jdf` (direct), `cz-PID`
    → `by-key pid:gtfs_trip_id`, and motis.obehy.cz's own tags. One parser for the MOTIS tripId
@@ -122,8 +121,8 @@ Refresh/replanning uses MOTIS (re-plan / `trip` endpoint) and never runs in-hous
   ranks past searches by recency, time of day, kind of day and where the phone is, and offers the way back.
 
 - **Trip detail:** tapping a ride opens its whole trip: MOTIS `trip` for the schedule and path in every mode, and
-  in the modes with Oběhy, `journeys/enrich` then `/trips/{id}/{date}` and `/composition` for live stops, notes,
-  vehicle and train order. Its delay history (`/trips/{id}/history`, over the stretch the journey rides) is asked
+  in the modes with Oběhy, `/trips/match` and `/composition` for live stops, notes, vehicle and
+  train order; while it's open, `/trips/{id}/{date}/live` for what changes. Its delay history (`/trips/{id}/history`, over the stretch the journey rides) is asked
   for once it scrolls into view; how it's drawn is still open (`Experiment.DelayHistory`). Circulation is still to come.
 - **Departures tab** (`feature:departures`): a stop's board, departures or arrivals, from any time, with line
   filters and later rows; a row opens the trip, whose delay history then starts at that stop. With Oběhy, Czech
@@ -190,8 +189,8 @@ Refresh/replanning uses MOTIS (re-plan / `trip` endpoint) and never runs in-hous
 
 - Backend: `uv run pytest tests/unit -q` (+ `tests/db` with `OBEHY_TEST_DATABASE_URL`),
   `ruff`, `pyright`, `lint-imports`. Then a live check: plan Ústí → Praha → Dresden on
-  Transitous, feed the leg tripIds to `/journeys/enrich`, expect the CZPTT/JDF legs `resolved`
-  and the DE leg `unknown_dataset`.
+  Transitous, feed the leg tripIds to `/trips/match`, expect a trip for the CZPTT/JDF legs
+  and `unknown_dataset` for the DE leg.
 - App: `./gradlew test lint assembleDebug`, plus unit tests for MOTIS → domain mapping and
   enrichment merge using recorded JSON fixtures. Run on an emulator at phone and tablet sizes and
   screenshot both layouts and both languages.

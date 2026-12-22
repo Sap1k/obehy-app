@@ -68,7 +68,7 @@ fun ObehyVehicles.toHits(query: String): List<VehicleHit> {
     val asked = query.folded()
     return vehicles.mapNotNull { found ->
         val vehicle = found.toLiveVehicle() ?: return@mapNotNull null
-        val numbers = listOfNotNull(found.traits.fleetNumber, found.traits.licencePlate)
+        val numbers = listOfNotNull(found.traits?.fleetNumber, found.traits?.licencePlate)
         val kind =
             when {
                 found.tripShortName?.folded()?.let {
@@ -93,7 +93,7 @@ fun ObehyVehicles.toHits(query: String): List<VehicleHit> {
             vehicle,
             found.distanceM,
             kind,
-            number = numbers.firstOrNull { it.folded() == asked } ?: found.traits.fleetNumber,
+            number = numbers.firstOrNull { it.folded() == asked } ?: found.traits?.fleetNumber,
         )
     }
 }

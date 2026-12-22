@@ -129,7 +129,7 @@ internal class TripViewModel
                     if (request != null) {
                         trips.refresh(trip, request.motisTripId).getOrNull()
                     } else {
-                        route.ref?.let { trips.opened(it).getOrNull() }?.boardingAt(route.nearPosition)
+                        route.ref?.let { trips.opened(it, trip).getOrNull() }?.boardingAt(route.nearPosition)
                     }
                 updating = false
                 local.update { it.copy(trip = fresh ?: it.trip, refreshing = false) }
