@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.CompileSdkSpec
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
@@ -17,12 +18,15 @@ internal val Project.libs: VersionCatalog
 internal fun Project.library(alias: String): Provider<MinimalExternalModuleDependency> =
     libs.findLibrary(alias).orElseThrow { IllegalArgumentException("No library $alias") }
 
-internal fun Project.sdkLevel(name: String): Int =
-    libs
-        .findVersion(name)
-        .orElseThrow()
-        .requiredVersion
-        .toInt()
+internal fun Project.sdkLevel(name: String): Int = catalogVersion(name).toInt()
+
+private fun Project.catalogVersion(name: String): String = libs.findVersion(name).orElseThrow().requiredVersion
+
+/** The SDK to compile against, "37.2" or "37": since Android 16 a release can have minor ones. */
+internal fun CompileSdkSpec.fromCatalog(project: Project) {
+    val (major, minor) = (project.catalogVersion("compileSdk") + ".0").split(".")
+    version = release(major.toInt()) { minorApiLevel = minor.toInt() }
+}
 
 internal val JAVA_VERSION = JavaVersion.VERSION_17
 

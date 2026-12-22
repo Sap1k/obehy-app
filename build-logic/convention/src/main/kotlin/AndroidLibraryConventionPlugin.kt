@@ -9,7 +9,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("com.android.library")
             extensions.configure<LibraryExtension> {
-                compileSdk = sdkLevel("compileSdk")
+                compileSdk { fromCatalog(target) }
                 defaultConfig {
                     minSdk = sdkLevel("minSdk")
                 }

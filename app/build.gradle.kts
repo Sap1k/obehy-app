@@ -51,9 +51,6 @@ aboutLibraries {
                 "BSD-2-Clause" to listOf("org.maplibre.nativeffi"),
                 "BSD-3-Clause" to listOf("org.maplibre.compose", "androidx.datastore"),
                 "MIT" to listOf("org.maplibre.spatialk", "org.slf4j"),
-                // Offers Apache's as well, which is the one we take. The plugin has no better name for these two.
-                "db199403a2b13a9b762a9bf2bca5b8c6" to listOf("org.bytedeco"),
-                "074cc43976712959e080ddcdfc85831f" to listOf("org.bytedeco"),
             )
     }
 }

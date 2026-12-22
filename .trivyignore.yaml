@@ -1,0 +1,7 @@
+# Vulnerabilities let through for now (.github/workflows/security.yml). Each entry needs a statement
+# (why) and an expired_at (until when); after that date the build fails on it again.
+#
+#   - id: CVE-2026-0000
+#     statement: The app never calls the affected parser.
+#     expired_at: 2027-03-31
+vulnerabilities: []

@@ -10,3 +10,5 @@ captures/
 .cxx/
 *.keystore
 *.jks
+# Always empty: --write-locks makes it next to app/gradle.lockfile, the one that counts.
+settings-gradle.lockfile

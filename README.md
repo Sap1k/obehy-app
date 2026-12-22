@@ -28,7 +28,7 @@ The rules for working on the app (module boundaries, the design system, writing 
 
 ## Build
 
-JDK 21+ (Android Studio's bundled Java works) and the Android SDK (platform 37). Put `sdk.dir=...` in `local.properties` if
+JDK 21+ (Android Studio's bundled Java works) and the Android SDK (platform 37.2). Put `sdk.dir=...` in `local.properties` if
 `ANDROID_HOME` is not set.
 
 ```bash

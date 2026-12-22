@@ -83,7 +83,6 @@ import org.maplibre.compose.expressions.value.IconRotationAlignment
 import org.maplibre.compose.expressions.value.LineCap
 import org.maplibre.compose.expressions.value.LineJoin
 import org.maplibre.compose.expressions.value.SymbolAnchor
-import org.maplibre.compose.interaction.BearingTargets
 import org.maplibre.compose.interaction.ClickEvent
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
@@ -324,7 +323,7 @@ fun LiveMap(
                         rotate {
                             snapping {
                                 enabled = true
-                                targets = BearingTargets.at(0.0)
+                                spacing = FULL_TURN
                                 tolerance = NORTH_SNAP
                             }
                         }
@@ -726,14 +725,14 @@ private fun ViewportReports(
         state.events.collect { event ->
             if (event is MapEvent.CameraMoveEnded && byHand.value) {
                 byHand.value = false
-                runCatching { state.getVisibleBounds() }.getOrNull()?.let { bounds ->
+                state.viewport?.visibleBounds?.let { bounds ->
                     gesture(MapBounds(bounds.west, bounds.south, bounds.east, bounds.north))
                 }
             }
             // The first rest after loading counts too: until then nothing knows what's in view. A rest
             // comes after every repaint, so only a view that has changed is told.
             if (event is MapEvent.CameraMoveEnded || event is MapEvent.StyleLoaded || event is MapEvent.Idle) {
-                val bounds = runCatching { state.getVisibleBounds() }.getOrNull() ?: return@collect
+                val bounds = state.viewport?.visibleBounds ?: return@collect
                 val view = MapBounds(bounds.west, bounds.south, bounds.east, bounds.north) to state.cameraPosition.zoom
                 if (view != last) {
                     last = view
@@ -837,8 +836,8 @@ private fun CameraRequests(
 private suspend fun MapState.dropPadding() {
     val now = cameraPosition
     if (now.padding == DpPadding.Zero) return
-    val size = awaitViewport().size
-    val middle = runCatching { positionFromScreenLocation(DpOffset(size.width / 2, size.height / 2)) }.getOrNull()
+    val viewport = awaitViewport()
+    val middle = viewport.positionFromScreenLocation(DpOffset(viewport.size.width / 2, viewport.size.height / 2))
     setCameraPosition(now.copy(center = middle ?: now.center, padding = DpPadding.Zero))
 }
 

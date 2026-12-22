@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     compilerOptions {
-        // Lint loads these classes next to its own Kotlin runtime (2.2 for lint 32.4).
+        // Lint loads these classes next to its own Kotlin runtime (2.2 for lint 32.5).
         apiVersion = KotlinVersion.KOTLIN_2_2
         languageVersion = KotlinVersion.KOTLIN_2_2
     }

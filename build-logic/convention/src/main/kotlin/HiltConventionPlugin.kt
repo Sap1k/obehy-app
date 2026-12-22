@@ -11,6 +11,8 @@ class HiltConventionPlugin : Plugin<Project> {
             dependencies {
                 "implementation"(library("hilt-android"))
                 "ksp"(library("hilt-compiler"))
+                // Hilt's own reader of Kotlin's metadata can be behind our Kotlin (2.61 stops at 2.4).
+                "annotationProcessor"(library("kotlin-metadata-jvm"))
             }
         }
     }

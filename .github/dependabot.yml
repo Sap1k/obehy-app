@@ -1,0 +1,36 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      gradle:
+        update-types: [minor, patch]
+      # Lint's version is always AGP's + 23, so a major of one needs the other's.
+      android-gradle-plugin:
+        patterns: ['com.android.*']
+        update-types: [major]
+    ignore:
+      # The map and the native renderer it's built against move together, by hand.
+      - dependency-name: 'org.maplibre.compose:*'
+      - dependency-name: 'org.maplibre.nativeffi:*'
+      # Needs ktlint 2, which Spotless doesn't run yet.
+      - dependency-name: 'io.nlopez.compose.rules:ktlint'
+        versions: ['>=0.7']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      github-actions:
+        update-types: [minor, patch]

@@ -8,7 +8,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("com.android.application")
             extensions.configure<ApplicationExtension> {
-                compileSdk = sdkLevel("compileSdk")
+                compileSdk { fromCatalog(target) }
                 defaultConfig {
                     minSdk = sdkLevel("minSdk")
                     targetSdk = sdkLevel("targetSdk")
@@ -21,6 +21,11 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             }
             configureKotlin()
             addDesignSystemLint()
+            // Everything that ships, every module's included, at its exact version (app/gradle.lockfile):
+            // CI scans it for vulnerabilities, and nothing indirect moves unnoticed.
+            configurations.matching { it.name == "releaseRuntimeClasspath" }.configureEach {
+                resolutionStrategy.activateDependencyLocking()
+            }
         }
     }
 }
