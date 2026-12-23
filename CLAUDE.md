@@ -139,7 +139,13 @@ CI fails when the API no longer gives it.
 
 In this order: raise the version and run the tests; in the API's repository run
 `uv run obehy api add-app-release ../app/core/network/api-contract.json` and push it; push the app; tag it
-`v<versionName>` and push the tag, which `release.yml` checks (`tools/check-release.sh`).
+`v<versionName>` and push the tag. `release.yml` checks it (`tools/check-release.sh`), builds and signs it, and
+leaves a draft GitHub release with the APK and a `google-play` artifact with the AAB. Upload the AAB to Play by
+hand, then publish the draft: the app sends people without Play to the latest one.
+
+One key signs both, so Play and GitHub builds update each other. It is in the `release` environment's secrets
+(`SIGNING_KEY`, the keystore in base64, and `SIGNING_PASSWORD`), never in a file here or in Gradle, and only
+`tools/sign-release.sh` uses it. A lost or changed key means nobody can update.
 
 What an old build is told when something in it stops working is a notice in the API's repository
 (`app-notices-v1.toml`), shown by `AppNoticeSheet`.
