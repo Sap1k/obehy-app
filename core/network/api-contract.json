@@ -1,6 +1,6 @@
 {
-  "build": 1,
-  "version": "0.1.0a",
+  "build": 2,
+  "version": "0.1.0b",
   "requests": [
     {
       "method": "POST",
