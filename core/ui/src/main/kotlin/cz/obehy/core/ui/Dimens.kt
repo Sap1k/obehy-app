@@ -89,8 +89,11 @@ data class Sizes(
     /** The selected trip's path on a live map, and the casing round it. */
     val mapPath: Dp = 4.dp,
     val mapPathCasing: Dp = 7.dp,
-    /** How far a vehicle's heading arrow sits from its middle, and how big it is. */
-    val mapHeading: Dp = 40.dp,
+    /**
+     * How far two fingers twist, along the arc they draw, before a live map turns: some 20° for a
+     * comfortable spread, so a pinch or a pan never turns it by chance.
+     */
+    val mapTwist: Dp = 35.dp,
     /** Where you are on a live map: a dot, its rim, and the soft halo round it. */
     val mapMe: Dp = 7.dp,
     val mapMeRim: Dp = 3.dp,

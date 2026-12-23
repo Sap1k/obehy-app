@@ -331,42 +331,6 @@ internal fun capsuleEdge(
 }
 
 /**
- * A small tip pointing north at the top of a square [ObehyTheme.sizes.mapHeading] wide, for a map
- * to turn by each vehicle's heading under its marker: one picture for every vehicle and direction.
- */
-@Composable
-fun rememberHeadingArrow(): ImageBitmap {
-    val sizes = ObehyTheme.sizes
-    val spacing = ObehyTheme.spacing
-    val scheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    val direction = LocalLayoutDirection.current
-    val fill = scheme.inverseSurface
-    val rim = scheme.surface
-    return remember(fill, rim, density, sizes, spacing) {
-        with(density) {
-            val side = sizes.mapHeading.toPx()
-            val tip = sizes.mapVehicleTip.toPx()
-            val stroke = (spacing.xs / 2).toPx()
-            val bitmap = ImageBitmap(ceil(side).toInt(), ceil(side).toInt())
-            CanvasDrawScope().draw(density, direction, Canvas(bitmap), Size(side, side)) {
-                val middle = side / 2
-                val path =
-                    Path().apply {
-                        moveTo(middle, stroke)
-                        lineTo(middle + tip, stroke + tip * TIP_REACH)
-                        lineTo(middle - tip, stroke + tip * TIP_REACH)
-                        close()
-                    }
-                drawPath(path, fill)
-                drawPath(path, rim, style = Stroke(stroke, join = StrokeJoin.Round))
-            }
-            bitmap
-        }
-    }
-}
-
-/**
  * A stop on a live map: a small rounded sign with its [mode]'s glyph, like the signs at the
  * kerb. Drawn once per mode, for the map to place.
  */

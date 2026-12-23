@@ -52,7 +52,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
@@ -94,6 +93,9 @@ import cz.obehy.core.model.TripDetail
 import cz.obehy.core.model.TripRef
 import cz.obehy.core.model.VehicleHit
 import cz.obehy.core.ui.ObehyTheme
+import cz.obehy.core.ui.components.CardTone
+import cz.obehy.core.ui.components.ToneCard
+import cz.obehy.core.ui.components.ToneCardHeader
 import cz.obehy.core.ui.icon
 import kotlinx.coroutines.flow.drop
 import java.time.Instant
@@ -283,8 +285,13 @@ internal fun MapScreen(
                 var topHeight by remember { mutableStateOf(0.dp) }
                 val selected = state.selection?.vehicle
                 val detail = state.selection?.detail
+                // Worked out once per answer: this screen is composed for much else.
+                val shown = remember(state.vehicles, state.modes) { state.shown }
+                // Passed by the clock, where the trip doesn't say: looked at again with each answer.
+                val pathStops = remember(detail, state.vehicles) { detail?.pathStops().orEmpty() }
+                val path = remember(detail, state.source, pathStops) { detail?.path(state.source, pathStops) }
                 LiveMap(
-                    vehicles = state.shown,
+                    vehicles = shown,
                     start = remember { state.me ?: LatLon(CZECHIA_LAT, CZECHIA_LON) },
                     startZoom = remember { if (state.me != null) START_ZOOM_HERE else START_ZOOM_COUNTRY },
                     onViewport = actions::onViewport,
@@ -293,15 +300,7 @@ internal fun MapScreen(
                     modifier = Modifier.fillMaxSize(),
                     stops = state.stops,
                     selected = selected,
-                    path =
-                        detail?.let { trip ->
-                            LivePath(
-                                trip.ride.path.ifEmpty { trip.stops.mapNotNull { it.call.position } },
-                                trip.ride.color,
-                                estimated = state.source == LiveMapSource.Railviz,
-                                stops = trip.pathStops(),
-                            )
-                        },
+                    path = path,
                     me = state.me,
                     from = state.selection?.from ?: state.stop?.stop?.position,
                     camera = state.camera,
@@ -432,18 +431,14 @@ private fun TopControls(
             enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer) {
-                Row(
-                    Modifier.padding(horizontal = spacing.m, vertical = spacing.s),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Rounded.SyncProblem,
-                        contentDescription = null,
-                        Modifier.size(ObehyTheme.sizes.iconSmall),
+            ToneCard(CardTone.Severe) {
+                ToneCardHeader {
+                    Icon(Icons.Rounded.SyncProblem, contentDescription = null)
+                    Text(
+                        stringResource(R.string.map_failed),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMediumEmphasized,
                     )
-                    Text(stringResource(R.string.map_failed), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -598,6 +593,17 @@ internal val MapMode.title: Int
             MapMode.Bus -> R.string.map_mode_bus
             MapMode.Other -> R.string.map_mode_other
         }
+
+/** The trip's way for the map, through these [stops]. */
+private fun TripDetail.path(
+    source: LiveMapSource,
+    stops: List<PathStop>,
+) = LivePath(
+    ride.path.ifEmpty { this.stops.mapNotNull { it.call.position } },
+    ride.color,
+    estimated = source == LiveMapSource.Railviz,
+    stops = stops,
+)
 
 /** The trip's stops for the map: passed as Oběhy says, or else by the times. */
 private fun TripDetail.pathStops(): List<PathStop> {

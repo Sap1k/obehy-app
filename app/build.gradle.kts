@@ -51,6 +51,7 @@ aboutLibraries {
             mapOf(
                 "BSD-2-Clause" to listOf("org.maplibre.nativeffi"),
                 "BSD-3-Clause" to listOf("org.maplibre.compose", "androidx.datastore"),
+                "ISC" to listOf("dev.sargunv.regional-preferences"),
                 "MIT" to listOf("org.maplibre.spatialk", "org.slf4j"),
             )
     }
@@ -70,18 +71,33 @@ abstract class RendererNotices : DefaultTask() {
 
     @TaskAction
     fun collect() {
+        // Not the android-ndk folder: half a megabyte for the whole NDK, and its C++ runtime's licence
+        // waives it for binaries.
         val notices =
             artifacts.files
                 .flatMap { archives.zipTree(it).matching { include("META-INF/licenses/maplibre-native-c/*") }.files }
-                // The C++ runtime's half a megabyte covers the whole NDK; its own licence waives it for binaries.
-                .filter { it.name != "cxx-runtime.txt" }
                 .sortedBy { it.name }
         check(notices.isNotEmpty()) { "The map renderer's AAR has no notices any more" }
         assets.file("licences/maplibre-native.txt").get().asFile.run {
             parentFile.mkdirs()
-            writeText(notices.joinToString("\n\n") { "${it.nameWithoutExtension}\n\n${it.readText()}" })
+            writeText(notices.joinToString("\n\n") { "${it.nameWithoutExtension}\n\n${it.plainText()}" })
         }
     }
+
+    /** The app shows plain text, and the notices of Rust's own library are a page. */
+    private fun File.plainText(): String =
+        if (extension != "html") {
+            readText()
+        } else {
+            readText()
+                .replace(Regex("<[^>]+>"), "")
+                .replace(Regex("&#(\\d+);")) {
+                    it.groupValues[1]
+                        .toInt()
+                        .toChar()
+                        .toString()
+                }
+        }
 }
 
 androidComponents.onVariants { variant ->

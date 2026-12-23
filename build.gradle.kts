@@ -23,12 +23,12 @@ spotless {
             .toString()
     kotlin {
         target("**/src/**/*.kt", "build-logic/**/*.kt")
-        targetExclude("**/build/**")
+        targetExclude("**/build/**", ".claude/**")
         ktlint(ktlintVersion).customRuleSets(listOf(composeRules))
     }
     kotlinGradle {
         target("*.gradle.kts", "**/*.gradle.kts")
-        targetExclude("**/build/**")
+        targetExclude("**/build/**", ".claude/**")
         ktlint(ktlintVersion)
     }
 }

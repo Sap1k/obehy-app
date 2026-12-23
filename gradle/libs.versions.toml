@@ -16,9 +16,7 @@ composeBom = "2026.12.00"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerialization = "1.13.0"
 ktor = "3.6.2"
-maplibreCompose = "0.21.0"
-# The native renderer maplibre-compose was built against; keep it in step with maplibreCompose.
-maplibreNativeFfi = "0.202611.0"
+maplibreCompose = "0.22.0"
 
 junit = "4.13.2"
 
@@ -72,7 +70,6 @@ ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx
 
 junit = { module = "junit:junit", version.ref = "junit" }
 maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibreCompose" }
-maplibre-native-runtime-opengl = { module = "org.maplibre.nativeffi:maplibre-native-ffi-runtime-opengl", version.ref = "maplibreNativeFfi" }
 lint-api = { module = "com.android.tools.lint:lint-api", version.ref = "lint" }
 lint-checks = { module = "com.android.tools.lint:lint-checks", version.ref = "lint" }
 lint-tests = { module = "com.android.tools.lint:lint-tests", version.ref = "lint" }

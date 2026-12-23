@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +55,7 @@ import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.components.routeBlendsInto
 import cz.obehy.core.ui.heroStripHeight
 import cz.obehy.core.ui.rememberEntrance
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -70,19 +70,17 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import org.maplibre.compose.camera.CameraAnimation
-import org.maplibre.compose.camera.CameraMoveReason
+import org.maplibre.compose.camera.CameraConstraints
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.camera.CubicBezier
-import org.maplibre.compose.interaction.MapInteractions
+import org.maplibre.compose.interaction.GestureOptions
 import org.maplibre.compose.map.AndroidRenderMode
 import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.MapUiOptions
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.overlay.AttributionLinks
+import org.maplibre.compose.overlay.BasicAttributionLinks
 import org.maplibre.compose.overlay.attributions
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
@@ -96,7 +94,6 @@ import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.sinh
 import kotlin.math.tan
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.json.Json as JsonParser
 
 /**
@@ -210,11 +207,12 @@ fun RouteMap(
             MaplibreMap(
                 picture,
                 state = state,
-                interactions = if (interactive) MapInteractions.Standard else MapInteractions.None,
+                cameraConstraints = CameraConstraints.Fixed,
+                gestureOptions = if (interactive) GestureOptions.Standard else GestureOptions.None,
                 // A texture, not a surface: only a texture scales, clips and fades with the screen
                 // around it, which the back gesture's preview and the card's morph both depend on.
                 uiOptions =
-                    MapUiOptions(if (interactive) MapUiOptions.Standard else MapUiOptions.None) {
+                    MapUiOptions {
                         renderMode = AndroidRenderMode.Texture
                         loadColor = loading
                     },
@@ -324,9 +322,6 @@ fun followZoom(mode: Mode): Double =
 private const val FOLLOW_ZOOM_STREET = 14.0
 private const val FOLLOW_ZOOM_FAST = 12.0
 
-/** How long the camera takes to go from one framing to another. */
-private val REFRAME_TIME = 800.milliseconds
-
 /**
  * Keeps [state]'s camera on [framing] once the map is [drawn], and reports the user's own moves.
  * The map was made to open on [opening], at [openingCamera]. Where it belongs can change under it
@@ -351,15 +346,13 @@ private fun MovingCamera(
     var byHand by rememberSaveable { mutableStateOf(false) }
     val placed = remember(state) { Placed(openingCamera, opening, points) }
     DisposableEffect(state) {
-        if (!byHand && state.cameraPosition != openingCamera) state.setCameraPosition(openingCamera)
+        if (!byHand && state.cameraPosition != openingCamera) state.moveCamera(openingCamera.toCameraUpdate())
         onDispose {}
     }
     LaunchedEffect(state) {
-        snapshotFlow { state.cameraMoveReason }.collect {
-            if (it is CameraMoveReason.Gesture) {
-                byHand = true
-                gesture()
-            }
+        state.events.filterIsInstance<MapEvent.GestureStarted>().collect {
+            byHand = true
+            gesture()
         }
     }
     val target =
@@ -378,18 +371,14 @@ private fun MovingCamera(
             }
 
             CameraMove.Jump -> {
-                state.setCameraPosition(target)
+                state.moveCamera(target.toCameraUpdate())
             }
 
             CameraMove.Reframe, CameraMove.Glide -> {
                 val steady = move == CameraMove.Glide
                 // Another view was asked for: the map is the app's to move again.
                 if (!steady) byHand = false
-                val animation =
-                    CameraAnimation.Ease(CameraAnimation.Ease.Standard) {
-                        duration = if (steady) glideMillis.milliseconds else REFRAME_TIME
-                        if (steady) easing = CubicBezier.Linear
-                    }
+                val animation = if (steady) ridingAlong(glideMillis) else reframing()
                 state.animateCamera(CameraUpdate(center = target.center, zoom = target.zoom), animation)
             }
         }
@@ -553,7 +542,7 @@ internal fun MapCredits(
                 verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
             ) {
                 Text(stringResource(R.string.map_credits), style = MaterialTheme.typography.titleMedium)
-                AttributionLinks(
+                BasicAttributionLinks(
                     credits(),
                     Modifier,
                     MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
@@ -585,7 +574,15 @@ internal fun journeyStyle(
     look: MapLook,
     legs: List<Leg>,
     around: RouteSurroundings? = null,
-): String {
+): String = journeyMap(context, look, legs, around).toString()
+
+/** The [journeyStyle], before it's written out. */
+internal fun journeyMap(
+    context: Context,
+    look: MapLook,
+    legs: List<Leg>,
+    around: RouteSurroundings? = null,
+): JsonObject {
     val primary = look.primary
     val walk = look.walk
     val asset = if (look.dark) "map-style-dark.json" else "map-style-light.json"
@@ -719,7 +716,7 @@ internal fun journeyStyle(
                 }
             }
         }
-    return JsonObject(base + mapOf("sources" to sources, "layers" to layers)).toString()
+    return JsonObject(base + mapOf("sources" to sources, "layers" to layers))
 }
 
 /** A thin line for the `trip` source's features of this [kind]. */

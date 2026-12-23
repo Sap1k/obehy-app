@@ -29,6 +29,7 @@ import cz.obehy.core.model.placeOf
 import cz.obehy.core.model.vehiclesAt
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
@@ -532,9 +534,12 @@ internal class MapViewModel
                         update { it.copy(failed = fetched.isFailure) }
                     }
                 }
-                updateVehicles(railviz.segments.vehiclesAt(Instant.now()))
+                val segments = railviz.segments
+                updateVehicles(withContext(Dispatchers.Default) { segments.vehiclesAt(Instant.now()) })
                 // Dots far out barely move on screen: placed less often there.
-                delay(if (zoom < PILLS_ZOOM) RAILVIZ_FAR_STEP_MS else RAILVIZ_STEP_MS)
+                // Counted from the last placing, so that a glide ends just as the next one starts.
+                val step = if (zoom < PILLS_ZOOM) RAILVIZ_FAR_STEP_MS else RAILVIZ_STEP_MS
+                delay(step - Duration.between(now, Instant.now()).toMillis())
             }
         }
 
