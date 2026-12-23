@@ -4,6 +4,8 @@
     <string name="about_body">Otevřený a moderní vyhledávač spojení postavený na otevřených datech. Bez reklam a s respektem k vašemu soukromí.</string>
     <string name="about_version">Verze %1$s</string>
     <string name="about_contact">Napište nám</string>
+    <string name="about_privacy">Ochrana soukromí</string>
+    <string name="about_privacy_page">https://obehy.cz/soukromi</string>
     <string name="about_code">Zdrojový kód</string>
     <string name="sources_title">Zdroje</string>
     <string name="sources_national">Celostátní jízdní řády</string>

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,6 +54,7 @@ internal fun AboutScreen(
 ) {
     val context = LocalContext.current
     val uris = LocalUriHandler.current
+    val privacy = stringResource(R.string.about_privacy_page)
     val version =
         remember(context) {
             context.packageManager
@@ -72,6 +74,9 @@ internal fun AboutScreen(
                 LinkItem(stringResource(R.string.sources_title), Icons.Rounded.Storage, onClick = onSources),
                 LinkItem(stringResource(R.string.about_contact), Icons.Rounded.MailOutline, external = true) {
                     uris.open(CONTACT)
+                },
+                LinkItem(stringResource(R.string.about_privacy), Icons.Rounded.Shield, external = true) {
+                    uris.open(privacy)
                 },
                 LinkItem(stringResource(R.string.about_code), Icons.Rounded.Code, external = true) { uris.open(CODE) },
                 LinkItem(stringResource(R.string.licences_title), Icons.Rounded.Description, onClick = onLicences),
