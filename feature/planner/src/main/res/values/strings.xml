@@ -77,13 +77,17 @@
     </plurals>
     <string name="walk">%s walk</string>
     <string name="spare">%s to spare</string>
-    <string name="short_by">%s too late</string>
+    <string name="short_by">%s short</string>
     <string name="ride_cancelled">Cancelled</string>
-    <string name="change_missed">Change missed</string>
-    <string name="trouble_cancelled">The %s is cancelled</string>
-    <string name="trouble_missed">You’d miss the %1$s at %2$s by %3$s</string>
+    <string name="change_missed">You’ll miss the change</string>
+    <string name="trouble_cancelled">Ride cancelled</string>
+    <string name="change_tight">Tight change</string>
+    <string name="trouble_cancelled_line">The %2$s %1$s from %3$s isn’t running</string>
+    <string name="trouble_cancelled_ride">The %2$s %1$s from %3$s isn’t running</string>
+    <string name="trouble_short_line">You’re %2$s short to change to the %3$s at %1$s</string>
+    <string name="trouble_short_ride">You’re %2$s short to change to the %3$s at %1$s</string>
     <string name="find_another_way">Find another way</string>
-    <string name="alternatives_title">Alternatives</string>
+    <string name="alternatives_title">Other ways</string>
     <string name="alternatives_from">From %s</string>
     <string name="alternatives_yours">Original arrival %s</string>
     <string name="alternatives_later">+%d min</string>

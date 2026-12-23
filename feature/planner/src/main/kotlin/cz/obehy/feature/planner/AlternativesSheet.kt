@@ -1,5 +1,6 @@
 package cz.obehy.feature.planner
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,9 +49,15 @@ internal fun AlternativesSheet(
     modifier: Modifier = Modifier,
 ) {
     val spacing = ObehyTheme.spacing
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = modifier,
+        // One place to rest: a stop halfway would come and go as the ways arrive, and the sheet jump to it.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(
             Modifier
+                .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.l)
                 .padding(bottom = spacing.xl),

@@ -80,16 +80,20 @@
         <item quantity="other">%d zastávek</item>
     </plurals>
     <string name="walk">%s chůze</string>
-    <string name="spare">%s rezerva</string>
-    <string name="short_by">Pozdě o %s</string>
+    <string name="spare">Rezerva %s</string>
+    <string name="short_by">Chybí %s</string>
     <string name="ride_cancelled">Zrušeno</string>
     <string name="change_missed">Přestup nestihnete</string>
-    <string name="trouble_cancelled">Spoj %s je zrušený</string>
-    <string name="trouble_missed">Na %1$s v zastávce %2$s nestihnete přestoupit, chybí %3$s</string>
+    <string name="trouble_cancelled">Spoj je zrušený</string>
+    <string name="change_tight">Těsný přestup</string>
+    <string name="trouble_cancelled_line">Spoj linky %1$s v %2$s ze zastávky %3$s nejede</string>
+    <string name="trouble_cancelled_ride">Spoj %1$s v %2$s ze zastávky %3$s nejede</string>
+    <string name="trouble_short_line">V zastávce %1$s chybí %2$s pro přestup na linku %3$s</string>
+    <string name="trouble_short_ride">V zastávce %1$s chybí %2$s pro přestup na spoj %3$s</string>
     <string name="find_another_way">Najít jinou cestu</string>
-    <string name="alternatives_title">Alternativní spoje</string>
-    <string name="alternatives_from">Z %s</string>
-    <string name="alternatives_yours">Původní čas příjezdu %s</string>
+    <string name="alternatives_title">Jiné cesty</string>
+    <string name="alternatives_from">Odkud: %s</string>
+    <string name="alternatives_yours">Původní příjezd %s</string>
     <string name="alternatives_later">+%d min</string>
     <string name="alternatives_sooner">o %d min dřív</string>
     <string name="alternatives_same">Stejně</string>

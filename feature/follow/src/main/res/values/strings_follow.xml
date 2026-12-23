@@ -21,7 +21,8 @@
     <string name="follow_arrived">You\'ve arrived</string>
     <string name="follow_cancelled">%s is cancelled</string>
     <string name="follow_missed">You’ll miss the change</string>
-    <string name="follow_missed_by">%1$s leaves %2$s too soon</string>
+    <string name="follow_missed_by">%1$s: %2$s short</string>
+    <string name="follow_tight">tight change</string>
     <string name="follow_ride">%1$s %2$s</string>
     <string name="follow_then">Then %s</string>
     <string name="follow_hours">%1$d h %2$d min</string>

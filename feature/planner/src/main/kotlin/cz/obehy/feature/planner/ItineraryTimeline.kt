@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -93,6 +91,7 @@ import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.SharedBounds
 import cz.obehy.core.ui.components.AnimatedRow
 import cz.obehy.core.ui.components.AnimatedRows
+import cz.obehy.core.ui.components.CardTone
 import cz.obehy.core.ui.components.Changing
 import cz.obehy.core.ui.components.LineBadge
 import cz.obehy.core.ui.components.LowFloorIcon
@@ -106,6 +105,8 @@ import cz.obehy.core.ui.components.RouteRow
 import cz.obehy.core.ui.components.RouteStroke
 import cz.obehy.core.ui.components.TimeBasis
 import cz.obehy.core.ui.components.TimeColumn
+import cz.obehy.core.ui.components.ToneCard
+import cz.obehy.core.ui.components.ToneCardHeader
 import cz.obehy.core.ui.components.clock
 import cz.obehy.core.ui.components.passedLabel
 import cz.obehy.core.ui.components.rememberNow
@@ -187,10 +188,10 @@ internal fun ItineraryTimeline(
                         StopRow(fromName ?: leg.from.name, leg.start, null, RouteMark.Stop, null, walk, width, at)
                     }
                 }
-                val shortBy = missed?.takeIf { it.departing === next }?.shortBy
+                val short = missed?.takeIf { it.departing === next }
                 val along = progress(onFoot)
                 row(if (next == null) "walk to end" else "walk $boarded", along) {
-                    WalkRow(leg, legs.spareAfterWalk(index), shortBy, walk, width, along)
+                    WalkRow(leg, legs.spareAfterWalk(index), short, walk, width, along)
                 }
                 if (next == null) {
                     val at = progress(onFoot)
@@ -213,7 +214,7 @@ internal fun ItineraryTimeline(
                 val riding = rideHere(leg)
                 // Straight off one ride onto the next: no walk row to say it won't work.
                 if (previous is Leg.Transit && missed?.departing === leg) {
-                    row("short $number") { ShortNote(missed.shortBy, width) }
+                    row("short $number") { ShortNote(missed, width) }
                 }
                 // When the vehicle just goes on as this ride, the previous ride's last stop is this one's first.
                 if (!leg.staySeated) {
@@ -270,32 +271,57 @@ internal fun ItineraryTimeline(
 /** What tells the ride at [index] from any other for folding its stops. */
 private fun List<Leg>.foldKey(index: Int): String = (get(index) as? Leg.Transit)?.tripId ?: index.toString()
 
-/** What has gone wrong with the journey, and the way out of it. */
+/**
+ * What has gone wrong with the journey, or may, and the way out of it. A tight change is only a
+ * warning, and folds down to that.
+ */
 @Composable
 private fun TroubleCard(
     trouble: JourneyTrouble,
     onReplan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NoticeCard(
-        when (trouble) {
-            is JourneyTrouble.Cancelled -> {
-                stringResource(R.string.trouble_cancelled, trouble.ride.shortName)
-            }
-
-            is JourneyTrouble.MissedChange -> {
+    val title: Int
+    val text: String
+    val ride: Leg.Transit
+    when (trouble) {
+        is JourneyTrouble.Cancelled -> {
+            ride = trouble.ride
+            title = R.string.trouble_cancelled
+            text =
                 stringResource(
-                    R.string.trouble_missed,
-                    trouble.departing.shortName,
+                    if (ride.line != null) R.string.trouble_cancelled_line else R.string.trouble_cancelled_ride,
+                    ride.shortName,
+                    ride.start.scheduled.clock(),
+                    ride.from.name,
+                )
+        }
+
+        is JourneyTrouble.MissedChange -> {
+            ride = trouble.departing
+            title = if (trouble.tight) R.string.change_tight else R.string.change_missed
+            text =
+                stringResource(
+                    if (ride.line != null) R.string.trouble_short_line else R.string.trouble_short_ride,
                     trouble.arriving.to.name,
                     trouble.shortBy.roundedUp().spoken(),
+                    ride.shortName,
                 )
-            }
-        },
-        modifier,
-        action = stringResource(R.string.find_another_way),
-        onAction = onReplan,
-    )
+        }
+    }
+    // Folding one change's warning says nothing about the next one's.
+    key(ride.tripId) {
+        NoticeCard(
+            stringResource(title),
+            modifier,
+            text = text,
+            severe = trouble.stops,
+            folds = !trouble.stops,
+            startsOut = true,
+            action = stringResource(R.string.find_another_way),
+            onAction = onReplan,
+        )
+    }
 }
 
 private val Leg.Transit.shortName: String get() = line ?: name
@@ -307,7 +333,8 @@ private const val SECONDS_TO_ROUND_UP = 59L
 
 /**
  * What matters most on a journey under way, kept in sight above its timeline: what has gone wrong,
- * and the way out of it, or else where you should be by now. Before and after the journey, nothing.
+ * and the way out of it, or else where you should be by now, under a warning if a change is tight.
+ * Before and after the journey, nothing.
  */
 @Composable
 internal fun JourneyBanner(
@@ -318,17 +345,16 @@ internal fun JourneyBanner(
 ) {
     val clock by rememberNow(PROGRESS_EVERY_MS)
     val trouble = remember(itinerary, clock) { itinerary.troubleAt(clock) }
-    if (trouble != null) {
-        TroubleCard(trouble, onReplan, modifier)
-    } else {
-        Stage(itinerary.legs, toName, clock, modifier)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s)) {
+        trouble?.let { TroubleCard(it, onReplan) }
+        if (trouble?.stops != true) Stage(itinerary.legs, toName, clock)
     }
 }
 
 /**
  * The top of a journey's sheet. Once it's under way the stage takes over from the [title], whose
  * times are all in the timeline, with the summary as a quiet line under it. When it has gone wrong,
- * the title stays and what happened goes under it.
+ * the title stays. What happened, or a change that's tight, goes under either.
  */
 @Composable
 internal fun JourneyHeader(
@@ -341,21 +367,16 @@ internal fun JourneyHeader(
     val itinerary = open.itinerary
     val clock by rememberNow(PROGRESS_EVERY_MS)
     val trouble = remember(itinerary, clock) { itinerary.troubleAt(clock) }
-    val under = trouble == null && itinerary.legs.stageAt(clock) != null
+    val under = trouble?.stops != true && itinerary.legs.stageAt(clock) != null
     // A swap can bring trouble or be the end of it: what's under the header glides rather than jumps.
     val resize = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
     Column(
         modifier.animateContentSize(resize),
         verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
     ) {
-        if (under) {
-            Stage(itinerary.legs, toName, clock)
-            JourneySummary(open)
-        } else {
-            HeroTitle(title)
-            JourneySummary(open)
-            trouble?.let { TroubleCard(it, onReplan) }
-        }
+        if (under) Stage(itinerary.legs, toName, clock) else HeroTitle(title)
+        JourneySummary(open)
+        trouble?.let { TroubleCard(it, onReplan) }
     }
 }
 
@@ -411,31 +432,21 @@ private fun Stage(
                 stringResource(R.string.stage_riding, ride.shortName, ride.to.name, ride.end.expected.clock())
             }
         }
-    val ink = MaterialTheme.colorScheme.onPrimaryContainer
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.largeIncreased)
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .clearAndSetSemantics { contentDescription = spoken }
-            .padding(horizontal = ObehyTheme.spacing.m, vertical = ObehyTheme.spacing.s),
-        horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MorphingBadge(stage.shape, ink, Modifier.size(ObehyTheme.sizes.iconBadge)) {
-            Icon(
-                when (stage) {
-                    is JourneyStage.Walking -> Mode.Walk.icon
-                    is JourneyStage.Waiting -> Icons.Rounded.HourglassTop
-                    is JourneyStage.Riding -> stage.ride.mode.icon
-                },
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primaryContainer,
-            )
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs / 2)) {
-            RollingText(left, MaterialTheme.typography.headlineMediumEmphasized, ink)
-            CompositionLocalProvider(LocalContentColor provides ink) {
+    ToneCard(CardTone.Main, modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        ToneCardHeader {
+            MorphingBadge(stage.shape, CardTone.Main.content, Modifier.size(ObehyTheme.sizes.iconBadge)) {
+                Icon(
+                    when (stage) {
+                        is JourneyStage.Walking -> Mode.Walk.icon
+                        is JourneyStage.Waiting -> Icons.Rounded.HourglassTop
+                        is JourneyStage.Riding -> stage.ride.mode.icon
+                    },
+                    contentDescription = null,
+                    tint = CardTone.Main.container,
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs / 2)) {
+                RollingText(left, MaterialTheme.typography.headlineMediumEmphasized, CardTone.Main.content)
                 when (stage) {
                     is JourneyStage.Walking -> {
                         Text(
@@ -445,7 +456,9 @@ private fun Stage(
                     }
 
                     is JourneyStage.Waiting -> {
-                        StageRide(stage.ride) { Headsign(stage.ride.headsign ?: stage.ride.to.name, tint = ink) }
+                        StageRide(
+                            stage.ride,
+                        ) { Headsign(stage.ride.headsign ?: stage.ride.to.name, tint = CardTone.Main.content) }
                     }
 
                     is JourneyStage.Riding -> {
@@ -491,10 +504,10 @@ private fun StageRide(
 /** Says by how much a change can't be made, in place of the time to spare. */
 @Composable
 private fun ShortBy(
-    shortBy: Duration,
+    missed: JourneyTrouble.MissedChange,
     modifier: Modifier = Modifier,
 ) {
-    val color = MaterialTheme.colorScheme.error
+    val color = if (missed.tight) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs),
@@ -507,7 +520,7 @@ private fun ShortBy(
             tint = color,
         )
         Text(
-            stringResource(R.string.short_by, shortBy.roundedUp().spoken()),
+            stringResource(R.string.short_by, missed.shortBy.roundedUp().spoken()),
             style = MaterialTheme.typography.bodySmall,
             color = color,
         )
@@ -517,12 +530,12 @@ private fun ShortBy(
 /** [ShortBy] between two rides with no walk to show it on. */
 @Composable
 private fun ShortNote(
-    shortBy: Duration,
+    missed: JourneyTrouble.MissedChange,
     width: Dp,
     modifier: Modifier = Modifier,
 ) {
     RouteRow(RouteMark.None, modifier, leading = { Spacer(Modifier.width(width)) }) {
-        ShortBy(shortBy, Modifier.padding(start = ObehyTheme.spacing.m, top = ObehyTheme.spacing.xs))
+        ShortBy(missed, Modifier.padding(start = ObehyTheme.spacing.m, top = ObehyTheme.spacing.xs))
     }
 }
 
@@ -969,7 +982,7 @@ private fun Headsign(
 private fun WalkRow(
     walk: Leg.Walk,
     spare: Duration?,
-    shortBy: Duration?,
+    short: JourneyTrouble.MissedChange?,
     stroke: RouteStroke,
     width: Dp,
     progress: RouteProgress,
@@ -991,8 +1004,8 @@ private fun WalkRow(
                 .padding(start = ObehyTheme.spacing.m, top = ObehyTheme.spacing.xs, bottom = ObehyTheme.spacing.xs),
             Alignment.CenterStart,
         ) {
-            if (shortBy != null) {
-                ShortBy(shortBy)
+            if (short != null) {
+                ShortBy(short)
             } else {
                 spare?.takeIf { it.toMinutes() > 0 }?.let { left ->
                     Changing(stringResource(R.string.spare, left.spoken())) {

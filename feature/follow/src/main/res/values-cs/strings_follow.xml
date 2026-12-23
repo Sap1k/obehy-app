@@ -22,7 +22,8 @@
     <string name="follow_arrived">Jste v cíli</string>
     <string name="follow_cancelled">%s nejede</string>
     <string name="follow_missed">Přestup nestihnete</string>
-    <string name="follow_missed_by">%1$s odjíždí o %2$s dřív</string>
+    <string name="follow_missed_by">%1$s: chybí %2$s</string>
+    <string name="follow_tight">těsný přestup</string>
     <string name="follow_ride">%1$s %2$s</string>
     <string name="follow_then">Potom: %s</string>
     <string name="follow_hours">%1$d h %2$d min</string>

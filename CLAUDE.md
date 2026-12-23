@@ -57,6 +57,7 @@ The look is defined once, in `core:ui`, and everything else reads it:
 | Looking something up by typing | `SearchField` | `components/` |
 | Rows that lead somewhere | `LinkList` | `components/` |
 | A row with its own layout, to be tapped | `TappableRow`, `TappableRows`: never a `clickable` on a tile | `components/` |
+| A card that tells something | `ToneCard(tone) { … }` with a `ToneCardHeader`; `NoticeCard` for a warning | `components/` |
 | A card's background | `ObehyTheme.cardColor`: stands off the page in both themes | `Dimens.kt` |
 | A state shown by a shape | `MorphingBadge(shape, color) { … }`: morphs in the layer alone | `ShapeMorph.kt` |
 | Pull to refresh | `ObehyPullToRefresh`: Material's loading indicator | `components/` |

@@ -190,9 +190,19 @@ class FollowTextTest {
         val late = JOURNEY.delayed(index = 1, minutes = 4)
         val english = told("08:20:00", journey = late)
         assertTrue(english.troubled)
-        assertEquals("You’ll miss the change\nTram 18 leaves 4 min too soon", english.lines())
-        assertEquals("Přestup nestihnete\nTramvaj 18 odjíždí o 4 min dřív", told("08:20:00", "-cs", late).lines())
+        assertEquals("You’ll miss the change\nTram 18: 4 min short", english.lines())
+        assertEquals("Přestup nestihnete\nTramvaj 18: chybí 4 min", told("08:20:00", "-cs", late).lines())
         assertFalse(told("08:20:00").troubled)
+    }
+
+    @Test
+    fun `a change that's only tight is mentioned beside the rest`() {
+        val late = JOURNEY.delayed(index = 1, minutes = 1)
+        val told = told("08:20:00", journey = late)
+        assertFalse(told.troubled)
+        assertEquals(told("08:20:00").title, told.title)
+        assertTrue(told.about.orEmpty().endsWith("tight change"))
+        assertTrue(told("08:20:00", "-cs", late).about.orEmpty().endsWith("těsný přestup"))
     }
 
     @Test
@@ -340,6 +350,7 @@ class FollowTextTest {
             cancelled = strings.getValue("follow_cancelled"),
             missed = strings.getValue("follow_missed"),
             missedBy = strings.getValue("follow_missed_by"),
+            tight = strings.getValue("follow_tight"),
             ride = strings.getValue("follow_ride"),
             then = strings.getValue("follow_then"),
             hours = strings.getValue("follow_hours"),

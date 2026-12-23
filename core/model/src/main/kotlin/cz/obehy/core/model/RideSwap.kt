@@ -120,7 +120,7 @@ fun Itinerary.keepsWayTo(
             .trips()
 
 /** When the stop of the ride at [index] is reached from the ride before it: MOTIS may have the wait there before the walk. */
-private fun List<Leg>.reached(index: Int): Instant {
+internal fun List<Leg>.reached(index: Int): Instant {
     val before = take(index).indexOfLast { it is Leg.Transit }
     return subList(before + 1, index).fold(get(before).end.expected) { at, walk -> at + walk.duration }
 }

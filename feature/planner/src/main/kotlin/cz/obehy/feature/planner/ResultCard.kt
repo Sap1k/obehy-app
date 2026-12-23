@@ -113,7 +113,8 @@ private fun TroubleLabel(
     modifier: Modifier = Modifier,
 ) {
     val trouble = remember(itinerary) { itinerary.troubleAt(Instant.now()) } ?: return
-    val color = MaterialTheme.colorScheme.error
+    val tight = (trouble as? JourneyTrouble.MissedChange)?.tight == true
+    val color = if (tight) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.xs / 2),
@@ -129,7 +130,7 @@ private fun TroubleLabel(
             stringResource(
                 when (trouble) {
                     is JourneyTrouble.Cancelled -> R.string.ride_cancelled
-                    is JourneyTrouble.MissedChange -> R.string.change_missed
+                    is JourneyTrouble.MissedChange -> if (tight) R.string.change_tight else R.string.change_missed
                 },
             ),
             color = color,

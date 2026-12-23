@@ -30,6 +30,7 @@ internal class FollowWords(
     val cancelled: String,
     val missed: String,
     val missedBy: String,
+    val tight: String,
     val ride: String,
     val then: String,
     val hours: String,
@@ -137,6 +138,12 @@ internal fun followContent(
         }
 
         is JourneyTrouble.MissedChange -> {
+            if (trouble.tight) {
+                return told.copy(
+                    about = listOfNotNull(told.about?.ifEmpty { null }, words.tight).joinToString(", "),
+                    next = told.next ?: teller.next(itinerary.legs, told.ride),
+                )
+            }
             val by = words.missedBy.format(locale, teller.label(trouble.departing), teller.length(trouble.shortBy))
             told.copy(
                 title = words.missed,

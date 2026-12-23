@@ -57,8 +57,12 @@ import cz.obehy.core.model.Experiment
 import cz.obehy.core.model.ThemeMode
 import cz.obehy.core.ui.ObehyScreen
 import cz.obehy.core.ui.ObehyTheme
+import cz.obehy.core.ui.components.CardTone
 import cz.obehy.core.ui.components.ChoiceList
+import cz.obehy.core.ui.components.ToneCard
+import cz.obehy.core.ui.components.ToneCardHeader
 import cz.obehy.core.ui.components.limeFilterChipColors
+import cz.obehy.core.ui.components.toneCardIndent
 import kotlinx.serialization.Serializable
 import cz.obehy.core.ui.R as UiR
 
@@ -189,25 +193,26 @@ private fun OwnServerNote(
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-    ) {
-        Column(
-            Modifier.padding(ObehyTheme.spacing.l),
-            verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.m),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Dns, contentDescription = null)
-                Text(stringResource(R.string.server_in_use), style = MaterialTheme.typography.titleMediumEmphasized)
-            }
-            Text(url.removeSuffix("/"), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.server_in_use_body), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onReset, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.server_reset)) }
+    ToneCard(CardTone.Calm, modifier) {
+        ToneCardHeader {
+            Icon(Icons.Rounded.Dns, contentDescription = null)
+            Text(
+                stringResource(R.string.server_in_use),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+            )
+        }
+        val under = Modifier.toneCardIndent()
+        Text(
+            url.removeSuffix("/"),
+            under,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(stringResource(R.string.server_in_use_body), under, style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = onReset, shapes = ButtonDefaults.shapes(), modifier = under) {
+            Text(stringResource(R.string.server_reset))
         }
     }
 }

@@ -220,6 +220,7 @@ internal class FollowNotifier
                 cancelled = resources.getString(R.string.follow_cancelled),
                 missed = resources.getString(R.string.follow_missed),
                 missedBy = resources.getString(R.string.follow_missed_by),
+                tight = resources.getString(R.string.follow_tight),
                 ride = resources.getString(R.string.follow_ride),
                 then = resources.getString(R.string.follow_then),
                 hours = resources.getString(R.string.follow_hours),

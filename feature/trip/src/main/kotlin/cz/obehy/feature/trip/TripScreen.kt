@@ -256,7 +256,7 @@ private fun TripContent(
 ) {
     val info = trip.info
     Column(modifier.fillMaxWidth()) {
-        Arriving(trip.alerts.isNotEmpty()) {
+        Arriving(trip.alerts.isNotEmpty(), first = true) {
             Column(verticalArrangement = Arrangement.spacedBy(ObehyTheme.spacing.s)) {
                 trip.alerts.forEach { NoticeCard(it.title, text = it.text, severe = it.severe) }
             }
@@ -272,11 +272,12 @@ private fun TripContent(
     }
 }
 
-/** A section that comes later than the rest of the screen, unfolding when it does. */
+/** A section that comes later than the rest, unfolding when it does. The [first] has the page's own gap above it. */
 @Composable
 private fun ColumnScope.Arriving(
     visible: Boolean,
     modifier: Modifier = Modifier,
+    first: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -286,7 +287,7 @@ private fun ColumnScope.Arriving(
         enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
     ) {
-        Box(Modifier.padding(top = ObehyTheme.spacing.l)) { content() }
+        Box(if (first) Modifier else Modifier.padding(top = ObehyTheme.spacing.l)) { content() }
     }
 }
 

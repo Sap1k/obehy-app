@@ -372,21 +372,38 @@ fun List<Leg>.timelineSpans(unfolded: Set<Int> = emptySet()): List<RowSpan> {
 
 /** Why a journey won't work out as it stands. */
 sealed interface JourneyTrouble {
+    /** Whether the journey can't go on as it stands, rather than that it may not. */
+    val stops: Boolean get() = true
+
     /** The [ride] won't run, or won't call where it's needed. */
     data class Cancelled(
         val ride: Leg.Transit,
     ) : JourneyTrouble
 
-    /** [departing] leaves [shortBy] before you can get to it from [arriving]. */
+    /** [departing] leaves [shortBy] before you can get to it from [arriving]; with luck, or a run, you may if it's [tight]. */
     data class MissedChange(
         val arriving: Leg.Transit,
         val departing: Leg.Transit,
         val shortBy: Duration,
-    ) : JourneyTrouble
+        val tight: Boolean = false,
+    ) : JourneyTrouble {
+        override val stops: Boolean get() = !tight
+    }
 }
 
-/** The first thing still ahead at [now] that stops this journey working; null when it all holds. */
+/** However short the walk, being this late for a change still leaves a chance. */
+private val TIGHT: Duration = Duration.ofMinutes(2)
+
+/** The share of a walk a rider in a hurry can make up. */
+private const val HURRY = 3L
+
+/**
+ * The first thing still ahead at [now] that stops this journey working, or failing that, the first
+ * change that's tight; null when it all holds. A tight change that has left is let be: nothing says
+ * it was missed.
+ */
 fun Itinerary.troubleAt(now: Instant): JourneyTrouble? {
+    var tight: JourneyTrouble? = null
     var arriving: Leg.Transit? = null
     var walking = Duration.ZERO
     for (leg in legs) {
@@ -400,13 +417,20 @@ fun Itinerary.troubleAt(now: Instant): JourneyTrouble? {
             val from = arriving?.takeUnless { leg.staySeated }
             if (ahead && from != null) {
                 val shortBy = Duration.between(leg.start.expected, from.end.expected) + walking
-                if (shortBy > Duration.ZERO) return JourneyTrouble.MissedChange(from, leg, shortBy)
+                if (shortBy > Duration.ZERO) {
+                    // It has to be there still when you get off: nobody outruns a ride that has left.
+                    val chance = shortBy <= walking && shortBy <= maxOf(TIGHT, walking.dividedBy(HURRY))
+                    if (!chance) return JourneyTrouble.MissedChange(from, leg, shortBy)
+                    if (tight == null && now < leg.start.expected) {
+                        tight = JourneyTrouble.MissedChange(from, leg, shortBy, tight = true)
+                    }
+                }
             }
             arriving = leg
             walking = Duration.ZERO
         }
     }
-    return null
+    return tight
 }
 
 /** Where to look for another way from: a [stop] on the journey, and when you'd be there. */
@@ -416,25 +440,22 @@ data class ReplanStart(
 )
 
 /**
- * Where you'd be left standing by [trouble]: the stop you'd get off at, from the time you'd get
- * there, or null when it's still at the start of the journey and that's where to look from.
+ * Where you'd be left standing by [trouble]: the stop of the ride you can't take, from the time you'd
+ * have walked there, or null when it's still at the start of the journey and that's where to look
+ * from. The walk has to be counted here: a search from a stop boards anywhere in it at once.
  */
 fun Itinerary.replanStart(
     trouble: JourneyTrouble,
     now: Instant,
 ): ReplanStart? {
-    val (stop, arrival) =
+    val ride =
         when (trouble) {
-            is JourneyTrouble.MissedChange -> {
-                trouble.arriving.to to trouble.arriving.end.expected
-            }
-
-            is JourneyTrouble.Cancelled -> {
-                val before = rides.getOrNull(rides.indexOf(trouble.ride) - 1) ?: return null
-                trouble.ride.from to before.end.expected
-            }
+            is JourneyTrouble.MissedChange -> trouble.departing
+            is JourneyTrouble.Cancelled -> trouble.ride
         }
-    return ReplanStart(stop, maxOf(now, arrival))
+    val index = legs.indexOf(ride)
+    if (!changedOnto(index)) return null
+    return ReplanStart(ride.from, maxOf(now, legs.reached(index)))
 }
 
 /** A page of results, with the cursors for earlier and later ones. */

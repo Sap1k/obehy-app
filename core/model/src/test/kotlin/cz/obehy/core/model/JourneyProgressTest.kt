@@ -138,6 +138,42 @@ class JourneyProgressTest {
     }
 
     @Test
+    fun `a change missed by a little may still be made`() {
+        val arriving = ride(0, 10, late = 6)
+        val departing = ride(20, 30)
+        val journey = journey(arriving, walk(10, 15), departing)
+
+        assertEquals(
+            JourneyTrouble.MissedChange(arriving, departing, Duration.ofMinutes(1), tight = true),
+            journey.troubleAt(at(0)),
+        )
+        // Once it has left, it was made or it wasn't.
+        assertNull(journey.troubleAt(at(20)))
+    }
+
+    @Test
+    fun `a long walk leaves more to make up`() {
+        val trouble = journey(ride(0, 10, late = 3), walk(10, 22), ride(21, 40)).troubleAt(at(0))
+
+        assertEquals(true, (trouble as JourneyTrouble.MissedChange).tight)
+    }
+
+    @Test
+    fun `a ride gone before you get off is missed, however little by`() {
+        val trouble = journey(ride(0, 10, late = 11), ride(20, 30)).troubleAt(at(0))
+
+        assertEquals(false, (trouble as JourneyTrouble.MissedChange).tight)
+    }
+
+    @Test
+    fun `what stops a journey is told before a change that's only tight`() {
+        val cancelled = ride(40, 50, cancelled = true)
+        val journey = journey(ride(0, 10, late = 6), walk(10, 15), ride(20, 30), cancelled)
+
+        assertEquals(JourneyTrouble.Cancelled(cancelled), journey.troubleAt(at(0)))
+    }
+
+    @Test
     fun `staying on board is no change to miss`() {
         assertNull(journey(ride(0, 10, late = 5), ride(10, 20, staySeated = true)).troubleAt(at(0)))
     }
@@ -165,10 +201,20 @@ class JourneyProgressTest {
     @Test
     fun `a missed change leaves you where you get off, when you get there`() {
         val arriving = ride(0, 10, late = 15)
-        val itinerary = journey(arriving, ride(20, 30))
+        val departing = ride(20, 30)
+        val itinerary = journey(arriving, departing)
         val trouble = requireNotNull(itinerary.troubleAt(at(0)))
 
-        assertEquals(ReplanStart(arriving.to, at(25)), itinerary.replanStart(trouble, at(0)))
+        assertEquals(ReplanStart(departing.from, at(25)), itinerary.replanStart(trouble, at(0)))
+    }
+
+    @Test
+    fun `replanning counts the walk, so the ride just missed is never offered again`() {
+        val departing = ride(20, 30)
+        val itinerary = journey(ride(0, 10, late = 8), walk(10, 15), departing)
+        val start = itinerary.replanStart(requireNotNull(itinerary.troubleAt(at(0))), at(0))
+
+        assertEquals(ReplanStart(departing.from, at(23)), start)
     }
 
     @Test
