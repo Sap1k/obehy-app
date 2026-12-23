@@ -144,9 +144,10 @@ In this order: raise the version and run the tests; in the API's repository run
 leaves a draft GitHub release with the APK and a `google-play` artifact with the AAB. Upload the AAB to Play by
 hand, then publish the draft: the app sends people without Play to the latest one.
 
-One key signs both, so Play and GitHub builds update each other. It is in the `release` environment's secrets
+Our key signs the GitHub build and the AAB's upload; Play signs what it gives out with Google's own keys. Play and
+GitHub builds therefore never update each other, on purpose. Our key is in the `release` environment's secrets
 (`SIGNING_KEY`, the keystore in base64, and `SIGNING_PASSWORD`), never in a file here or in Gradle, and only
-`tools/sign-release.sh` uses it. A lost or changed key means nobody can update.
+`tools/sign-release.sh` uses it. If it is lost or changed, no GitHub install can update.
 
 What an old build is told when something in it stops working is a notice in the API's repository
 (`app-notices-v1.toml`), shown by `AppNoticeSheet`.

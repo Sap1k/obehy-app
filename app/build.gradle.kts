@@ -13,7 +13,7 @@ android {
         applicationId = "cz.obehy.app"
         // One more with every public release; the API keeps what each of them reads (CLAUDE.md, "Releasing").
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.1.0a"
     }
 
     buildFeatures {
