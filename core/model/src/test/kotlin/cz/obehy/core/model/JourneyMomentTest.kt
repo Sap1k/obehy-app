@@ -140,4 +140,37 @@ class JourneyMomentTest {
         assertNull(listOf(hop).rideProgress(at(-1)))
         assertNull(listOf(hop).rideProgress(at(11)))
     }
+
+    @Test
+    fun `old times don't say you're off a ride, until newer ones do or it has been long`() {
+        // Asked for well before the end: it may be running late.
+        assertEquals(at(19), legs.tellableAt(at(19), asOf = at(10)))
+        assertEquals(first, (legs.momentAt(legs.tellableAt(at(21), asOf = at(10))) as JourneyMoment.Riding).ride)
+        assertEquals(at(30), legs.tellableAt(at(30), asOf = at(10)))
+        // Asked for as it was coming in: that's its real end.
+        assertEquals(at(21), legs.tellableAt(at(21), asOf = at(19)))
+    }
+
+    @Test
+    fun `old times don't end a journey early either`() {
+        val ride = listOf(first)
+        assertEquals(first, (ride.momentAt(ride.tellableAt(at(21), asOf = at(10))) as JourneyMoment.Riding).ride)
+        assertEquals(JourneyMoment.Over, ride.momentAt(ride.tellableAt(at(31), asOf = at(10))))
+    }
+
+    @Test
+    fun `the journey is over only by times from after its last ride`() {
+        val ride = listOf(first)
+        assertEquals(first, (ride.momentAt(ride.tellableAt(at(20), asOf = at(19, 30))) as JourneyMoment.Riding).ride)
+        assertEquals(JourneyMoment.Over, ride.momentAt(ride.tellableAt(at(21), asOf = at(20, 30))))
+        // The walk that ends it goes on being told until then.
+        assertEquals(second, (legs.momentAt(legs.tellableAt(at(45), asOf = at(39))) as JourneyMoment.Walking).from)
+        assertEquals(JourneyMoment.Over, legs.momentAt(legs.tellableAt(at(45), asOf = at(41))))
+    }
+
+    @Test
+    fun `where the vehicle goes on, nobody gets off to be held back`() {
+        val through = listOf(first, ride(22, 30, staySeated = true))
+        assertEquals(at(21), through.tellableAt(at(21), asOf = at(10)))
+    }
 }

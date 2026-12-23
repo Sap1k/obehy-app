@@ -70,6 +70,33 @@ fun List<Leg>.momentAt(now: Instant): JourneyMoment {
     }
 }
 
+/** Times asked for this long before a ride's end, or later, are taken to know when it really is. */
+private val CONFIRMED: Duration = Duration.ofSeconds(90)
+
+/** How long a ride's end is held back for want of newer times: past this, the old ones are all there is. */
+private val HELD_BACK: Duration = Duration.ofMinutes(10)
+
+/**
+ * The instant to tell these legs at, when it's [now] and their times are [asOf]. Usually now; but
+ * nobody is off a ride because old times say it has ended, as it may be running late. Until newer
+ * ones confirm it, that's just before its end, for a while at most. The end of the journey takes
+ * times from after the last ride: nothing asks for newer ones once it's over.
+ */
+fun List<Leg>.tellableAt(
+    now: Instant,
+    asOf: Instant,
+): Instant {
+    forEachIndexed { index, leg ->
+        val end = leg.end.expected
+        if (now < end) return now
+        val getsOff = leg is Leg.Transit && (getOrNull(index + 1) as? Leg.Transit)?.staySeated != true
+        if (getsOff && asOf < end - CONFIRMED && now < end + HELD_BACK) return end.minusMillis(1)
+    }
+    val last = lastOrNull { it is Leg.Transit }?.end?.expected ?: return now
+    val end = last().end.expected
+    return if (asOf < last && now < end + HELD_BACK) end.minusMillis(1) else now
+}
+
 private fun List<Leg>.firstRide(from: Int): Leg.Transit? = drop(from).firstOrNull { it is Leg.Transit } as? Leg.Transit
 
 /** On board the ride at [index], which may go on as the rides after it without a change. */

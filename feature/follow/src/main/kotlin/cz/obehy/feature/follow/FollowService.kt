@@ -19,6 +19,7 @@ import cz.obehy.core.data.JourneyRepository
 import cz.obehy.core.data.SettingsRepository
 import cz.obehy.core.model.JourneyMoment
 import cz.obehy.core.model.momentAt
+import cz.obehy.core.model.tellableAt
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,8 +53,9 @@ import javax.inject.Inject
  *   hour before it leaves, and it stops itself on arrival. Android 15+ allows 6 hours a day; when
  *   that runs out ([onTimeout]) the service stops and the notification stays as it last was until
  *   the app is opened.
- * - No wake lock: with the screen off the phone may sleep between two looks at the clock, and the
- *   notification catches up the moment the screen comes on ([Intent.ACTION_SCREEN_ON]).
+ * - The phone sleeps between two askings with the screen off, and is woken for each ([Waker]): a
+ *   coroutine's `delay` stands still while it sleeps, and the times would grow old unnoticed. The
+ *   notification also catches up the moment the screen comes on ([Intent.ACTION_SCREEN_ON]).
  *
  * Android restarts the service after killing the process ([Service.START_STICKY]); if it may not
  * come to the foreground then, it carries on as it can and the app's next start puts it right.
@@ -67,6 +69,8 @@ class FollowService : Service() {
     @Inject internal lateinit var settings: SettingsRepository
 
     @Inject internal lateinit var notifier: FollowNotifier
+
+    private val waker by lazy { Waker(this) }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -162,11 +166,14 @@ class FollowService : Service() {
                 return@collectLatest
             }
             while (true) {
-                val now = now()
+                // By the real clock, as that's when its times were asked for, whatever time it pretends to be.
+                val now = journey.itinerary.legs.tellableAt(now(), journey.fetchedAt + ahead.value)
+                val held = now < now()
                 val moment = journey.itinerary.legs.momentAt(now)
                 val near = moment.isNear(now)
-                // By the real clock: that's when its times were asked for.
-                val asOf = staleSince(journey.fetchedAt, Instant.now(), if (near) REFRESH_NEAR else REFRESH_FAR)
+                val asOf =
+                    journey.fetchedAt.takeIf { held }
+                        ?: staleSince(journey.fetchedAt, Instant.now(), if (near) REFRESH_NEAR else REFRESH_FAR)
                 val notification = notifier.notification(journey, now, asOf)
                 if (moment is JourneyMoment.Over) {
                     arrive(journey, notification)
@@ -193,10 +200,16 @@ class FollowService : Service() {
                         REFRESH_FAR
                     }
                 val due = maxOf(journey.fetchedAt, lastAsked) + every
-                delay(Duration.between(Instant.now(), due).toMillis().coerceAtLeast(0))
+                waker.sleep(Duration.between(Instant.now(), due))
                 lastAsked = Instant.now()
                 // Asked for apart from this loop, which starts over when the answer arrives.
-                scope.launch { refresh(journey) }
+                scope.launch {
+                    waker.awake {
+                        refresh(journey)
+                        // Unanswered too, the clock has moved on while the phone slept.
+                        poke.update { it + 1 }
+                    }
+                }
             }
         }
     }
