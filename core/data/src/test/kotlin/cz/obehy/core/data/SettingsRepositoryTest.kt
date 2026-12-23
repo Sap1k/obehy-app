@@ -45,6 +45,17 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun `finishing without a choice settles on Oběhy, and keeps a choice made`() =
+        runTest {
+            settings.finishOnboarding()
+            assertEquals(AppMode.Obehy, settings.current().mode)
+
+            settings.setMode(AppMode.MotisOnly)
+            settings.finishOnboarding()
+            assertEquals(AppMode.MotisOnly, settings.current().mode)
+        }
+
+    @Test
     fun `a new choice beats the old ones`() =
         runTest {
             savedBefore("Enhanced", "Obehy")

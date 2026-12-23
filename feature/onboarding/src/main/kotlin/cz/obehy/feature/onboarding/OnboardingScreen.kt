@@ -62,7 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cz.obehy.core.model.AppSettings
+import cz.obehy.core.model.AppMode
 import cz.obehy.core.ui.ObehyLogo
 import cz.obehy.core.ui.ObehyTheme
 import cz.obehy.core.ui.components.ChoiceList
@@ -71,8 +71,8 @@ import cz.obehy.core.ui.R as UiR
 private enum class Step { Welcome, Mode }
 
 /**
- * First start: a welcome, then the mode. The mode is saved as soon as it is picked; the last button
- * finishes onboarding and the app switches to its main screens.
+ * First start: a welcome, then the mode, Oběhy unless another is picked. The last button finishes
+ * onboarding and the app switches to its main screens.
  */
 @Composable
 fun OnboardingScreen(
@@ -89,7 +89,6 @@ fun OnboardingScreen(
         bottomBar = {
             BottomActions(
                 step = step,
-                canContinue = step.isAnswered(settings),
                 onBack = { step = Step.entries[step.ordinal - 1] },
                 onNext = {
                     if (step == Step.Mode) viewModel.finishOnboarding() else step = Step.entries[step.ordinal + 1]
@@ -116,19 +115,13 @@ fun OnboardingScreen(
 
                 Step.Mode -> {
                     ChoiceStep(title = R.string.mode_title, subtitle = R.string.mode_subtitle) {
-                        ChoiceList(modeChoices.toItems(), settings.mode, viewModel::choose)
+                        ChoiceList(modeChoices.toItems(), settings.mode ?: AppMode.Default, viewModel::choose)
                     }
                 }
             }
         }
     }
 }
-
-private fun Step.isAnswered(settings: AppSettings) =
-    when (this) {
-        Step.Welcome -> true
-        Step.Mode -> settings.mode != null
-    }
 
 /** The brand moment: the route loop on a slowly turning Lime cookie, the wordmark and the promise. */
 @Composable
@@ -220,7 +213,6 @@ private fun ChoiceStep(
 @Composable
 private fun BottomActions(
     step: Step,
-    canContinue: Boolean,
     onBack: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
@@ -255,7 +247,6 @@ private fun BottomActions(
             onClick = onNext,
             shapes = ButtonDefaults.shapesFor(height),
             modifier = Modifier.weight(1f).height(height),
-            enabled = canContinue,
             contentPadding = ButtonDefaults.contentPaddingFor(height),
         ) {
             val label =

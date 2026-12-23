@@ -30,7 +30,7 @@ class SettingsRepository
         val settings: Flow<AppSettings> =
             store.data.map { prefs ->
                 AppSettings(
-                    mode = AppMode.entries.firstOrNull { it.name == prefs[MODE] } ?: prefs.modeFromBefore(),
+                    mode = prefs.mode(),
                     customMotisUrl = prefs[MOTIS_URL],
                     onboardingFinished = prefs[ONBOARDED] ?: false,
                     theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: ThemeMode.System,
@@ -63,8 +63,12 @@ class SettingsRepository
             store.edit { it[experiment.key] = variant }
         }
 
+        /** Settles on the mode that was shown as picked, if the user left it at that. */
         suspend fun finishOnboarding() {
-            store.edit { it[ONBOARDED] = true }
+            store.edit {
+                if (it.mode() == null) it[MODE] = AppMode.Default.name
+                it[ONBOARDED] = true
+            }
         }
 
         /** The MOTIS servers (base URLs) found to answer railviz, for the map in the mode without Oběhy. */
@@ -120,6 +124,9 @@ class SettingsRepository
                 it[TRANSPORT_TYPES] = options.types.mapTo(mutableSetOf()) { type -> type.name }
             }
         }
+
+        private fun Preferences.mode(): AppMode? =
+            AppMode.entries.firstOrNull { it.name == this[MODE] } ?: modeFromBefore()
 
         /** The mode was once two choices: how much to show, and which server to ask. */
         private fun Preferences.modeFromBefore(): AppMode? =

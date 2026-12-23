@@ -32,13 +32,13 @@ internal val modeChoices =
             R.string.mode_obehy,
             R.string.mode_obehy_description,
             { ImageVector.vectorResource(UiR.drawable.obehy_symbol) },
+            recommended = true,
         ),
         Choice(
             AppMode.TransitousEnriched,
             R.string.mode_enriched,
             R.string.mode_enriched_description,
             { Icons.Rounded.Public },
-            recommended = true,
         ),
         Choice(AppMode.MotisOnly, R.string.mode_motis, R.string.mode_motis_description, { Icons.Rounded.Route }),
     )

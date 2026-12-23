@@ -27,6 +27,12 @@ enum class AppMode(
 
     /** Nothing but a MOTIS server: Transitous, or the user's own ([AppSettings.customMotisUrl]). */
     MotisOnly(RoutingProvider.Transitous, usesObehy = false),
+    ;
+
+    companion object {
+        /** Picked in onboarding until the user picks another. */
+        val Default = Obehy
+    }
 }
 
 /** Whether the app is light or dark. */
@@ -38,8 +44,8 @@ enum class ThemeMode {
 }
 
 /**
- * The user's choices. Onboarding saves the mode as it is picked and sets [onboardingFinished] only
- * when the user confirms, so the app stays in onboarding until then.
+ * The user's choices. Onboarding saves the mode as it is picked, or [AppMode.Default] at the end, and
+ * sets [onboardingFinished] only when the user confirms, so the app stays in onboarding until then.
  */
 data class AppSettings(
     val mode: AppMode? = null,
