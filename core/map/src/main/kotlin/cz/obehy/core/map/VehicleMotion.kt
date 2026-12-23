@@ -42,6 +42,22 @@ internal class Glide(
     }
 }
 
+/** The time glides go by: the frames', less all the time it was held. */
+internal class GlideClock {
+    private var last: Long? = null
+    private var held = 0L
+
+    /** The time at a frame drawn at [frame]; when [held], the same as at the frame before. */
+    fun at(
+        frame: Long,
+        held: Boolean,
+    ): Long {
+        if (held) this.held += frame - (last ?: frame)
+        last = frame
+        return frame - this.held
+    }
+}
+
 /** What decides which vehicles glide: over how long, and what of it can be seen at this [zoom] in this [view]. */
 internal class GlideRules(
     val millis: Int,

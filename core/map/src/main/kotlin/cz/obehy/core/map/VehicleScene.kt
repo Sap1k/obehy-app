@@ -119,6 +119,10 @@ internal class VehicleScene private constructor(
     val stepMillis: Long
         get() = maxOf(LEAST_STEP_MS, gliding.size / GLIDERS_PER_MS)
 
+    /** Whether so many glide that each step holds up the map. */
+    val isCrowded: Boolean
+        get() = gliding.size > CROWD
+
     /** Whether anything still moves at [now]. */
     fun isMoving(now: Long): Boolean =
         gliding.any { motion.isMoving(it, now) } || (selected != null && motion.isMoving(selected, now))
@@ -139,6 +143,9 @@ internal class VehicleScene private constructor(
 
 /** A little under a frame at 60 Hz: a faster screen would only cost the map more. */
 private const val LEAST_STEP_MS = 15L
+
+/** More gliding vehicles than this are a crowd: a busy city's, never a town's. */
+private const val CROWD = 60
 
 /** How many gliding vehicles add a millisecond to a step: some 300 make 30 steps a second. */
 private const val GLIDERS_PER_MS = 10L

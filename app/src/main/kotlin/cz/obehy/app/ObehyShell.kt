@@ -47,6 +47,7 @@ import cz.obehy.core.ui.SharedMotion
 import cz.obehy.feature.departures.DeparturesRoute
 import cz.obehy.feature.departures.departuresScreen
 import cz.obehy.feature.map.MapRoute
+import cz.obehy.feature.map.PreloadMap
 import cz.obehy.feature.map.mapScreen
 import cz.obehy.feature.onboarding.SettingsRoute
 import cz.obehy.feature.onboarding.settingsScreen
@@ -159,6 +160,7 @@ fun ObehyShell(
     // one nearest the top of the back stack, which holds the first tab and at most one other over it.
     val tabs = destinations(mode, liveMap)
     val lit = remember(entry, tabs) { if (entry == null) null else tabs.lastOrNull { nav.holds(it.route) } }
+    if (liveMap != LiveMapSource.None) PreloadMap()
     // The bar slides away for the map, and back along with its shrinking into the journey.
     LaunchedEffect(onMap) { if (onMap) bar.hide() else bar.show() }
     NavigationSuiteScaffold(

@@ -19,6 +19,17 @@ class VehicleMotionTest {
     }
 
     @Test
+    fun `held, time stands still, and goes on from there`() {
+        val clock = GlideClock()
+
+        assertEquals(100, clock.at(100, held = false))
+        assertEquals(116, clock.at(116, held = false))
+        assertEquals(116, clock.at(132, held = true))
+        assertEquals(116, clock.at(148, held = true))
+        assertEquals(132, clock.at(164, held = false))
+    }
+
+    @Test
     fun `a move is slid through evenly`() {
         val motion = there.towards(listOf(vehicle("a", lat = 50.01)), 100, GLIDING)
 

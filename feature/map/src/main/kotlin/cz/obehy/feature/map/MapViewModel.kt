@@ -8,6 +8,8 @@ import cz.obehy.core.data.LocationRepository
 import cz.obehy.core.data.TripRepository
 import cz.obehy.core.data.cellsFor
 import cz.obehy.core.map.LiveCamera
+import cz.obehy.core.map.LiveMapState
+import cz.obehy.core.map.MapStart
 import cz.obehy.core.map.followZoom
 import cz.obehy.core.model.BoardSide
 import cz.obehy.core.model.Composition
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -97,6 +100,8 @@ internal data class MapUiState(
     val search: SearchState? = null,
     val stop: StopState? = null,
     val me: LatLon? = null,
+    /** Where the map opens; null until it's known whether the phone knows where it is. */
+    val start: MapStart? = null,
     val camera: LiveCamera? = null,
     /** The last answer for the vehicles failed; what's shown is older. */
     val failed: Boolean = false,
@@ -120,8 +125,12 @@ internal class MapViewModel
         private val live: LiveMapRepository,
         private val trips: TripRepository,
         private val location: LocationRepository,
+        starts: MapStarts,
     ) : ViewModel(),
         MapActions {
+        /** The map itself, kept while other tabs are open, so that coming back to it is instant. */
+        val map = LiveMapState()
+
         private val local = MutableStateFlow(MapUiState())
         val state: StateFlow<MapUiState> = local.asStateFlow()
 
@@ -155,8 +164,16 @@ internal class MapViewModel
                     update { it.copy(source = s, vehicles = emptyList(), stops = emptyList()) }
                 }
             }
-            viewModelScope.launch { update { it.copy(me = location.lastKnown()) } }
+            viewModelScope.launch {
+                val me = location.lastKnown()
+                val start = starts.around(me)
+                update { it.copy(me = me, start = start) }
+                // Its vehicles are asked for while the map loads; it then says what it really shows.
+                if (viewport == null) onViewport(start.view(), start.zoom)
+            }
         }
+
+        override fun onCleared() = map.close()
 
         /** Keeps the vehicles current while the map is on screen; cancelled when it isn't. */
         suspend fun keepLive() {
@@ -469,6 +486,7 @@ internal class MapViewModel
 
         /** Oběhy's vehicles, asked for on the wall clock's 10 s (after the worker's tick) and when the view moves. */
         private suspend fun pollObehy() {
+            awaitViewport()
             var seen = viewportChanged.value
             while (true) {
                 fetchObehy()
@@ -479,6 +497,11 @@ internal class MapViewModel
                 if (viewportChanged.value != seen) delay(VIEWPORT_PAUSE_MS)
                 seen = viewportChanged.value
             }
+        }
+
+        /** Until it's known where to look: only as the map opens. */
+        private suspend fun awaitViewport() {
+            viewportChanged.first { viewport != null }
         }
 
         private suspend fun fetchObehy() {
@@ -494,6 +517,7 @@ internal class MapViewModel
 
         /** Railviz: stretches for the view and the next minutes, each vehicle placed every second. */
         private suspend fun runRailviz() {
+            awaitViewport()
             while (true) {
                 val bounds = viewport
                 val now = Instant.now()

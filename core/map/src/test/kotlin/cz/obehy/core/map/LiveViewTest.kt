@@ -34,6 +34,51 @@ class LiveViewTest {
     }
 
     @Test
+    fun `a zoom under way asks for pills as it nears them, once`() {
+        val view = LiveView(8.0)
+        assertFalse(view.nearsPills(9.5))
+        assertTrue(view.nearsPills(10.0))
+
+        view.show(prague, 10.0)
+        assertFalse(view.nearsPills(10.5))
+    }
+
+    @Test
+    fun `close in only once at rest among pills, until zoomed out again`() {
+        val view = LiveView(9.0)
+        view.show(prague, 12.0)
+        assertFalse(view.closeIn)
+        view.rest()
+        assertTrue(view.closeIn)
+
+        view.show(prague, 10.9)
+        assertFalse(view.closeIn)
+        view.rest()
+        assertFalse(view.closeIn)
+    }
+
+    @Test
+    fun `zoomed far in, the area closes in as well`() {
+        val view = LiveView(9.0)
+        view.show(MapBounds(13.0, 49.5, 15.2, 50.6), 9.0)
+        val wide = view.area
+
+        view.show(prague, 12.0)
+        assertNotEquals(wide, view.area)
+        assertTrue(view.area!!.covers(prague))
+    }
+
+    @Test
+    fun `the vehicles most in view get their pictures first`() {
+        val edge = vehicle("edge", lat = 50.09, lon = 14.19)
+        val middle = vehicle("middle", lat = 50.05, lon = 14.1)
+        val wanted = WantedVehicles(listOf(edge, middle), null, alone = false, 1_500, prague, pills = true)
+
+        assertEquals(listOf(middle, edge), wanted.pictured(wanted.drawn()))
+        assertEquals(edge, wanted.copy(selected = edge).let { it.pictured(it.drawn()) }.first())
+    }
+
+    @Test
     fun `only what's in the area is drawn, and the selected one wherever it is`() {
         val near = vehicle("near", lat = 50.05, lon = 14.1)
         val far = vehicle("far", lat = 49.0)

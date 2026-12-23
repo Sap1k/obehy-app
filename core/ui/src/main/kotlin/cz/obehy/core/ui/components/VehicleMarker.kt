@@ -102,7 +102,8 @@ fun rememberVehicleMarkerPainter(): VehicleMarkerPainter {
     val label = MaterialTheme.typography.labelSmall
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
-    val measurer = rememberTextMeasurer()
+    // Without its cache a measurer keeps nothing, and is safe from any thread.
+    val measurer = rememberTextMeasurer(cacheSize = 0)
     val resources = LocalResources.current
     val spacing = ObehyTheme.spacing
     val sizes = ObehyTheme.sizes
@@ -113,8 +114,7 @@ fun rememberVehicleMarkerPainter(): VehicleMarkerPainter {
 
 /**
  * Draws vehicle markers (see [rememberVehicleMarker]) with the theme it was made with, anywhere:
- * a map can have each drawn away from the main thread, and only when it shows it. Not for use
- * from two threads at once: its text measurer keeps a cache.
+ * a map can have each drawn away from the main thread, several at once, and only when it shows it.
  */
 class VehicleMarkerPainter internal constructor(
     private val scheme: ColorScheme,
@@ -242,12 +242,16 @@ class VehicleMarkerPainter internal constructor(
             halfWidths[line.take(MAX_LINE_LENGTH)] = pill.width.toDp().value / 2
             val tip = sizes.mapVehicleTip.toPx()
             val stroke = (spacing.xs / 2).toPx() * rimScale
-            // Room all round the middle, which is where the position goes.
-            val around = tip * TIP_REACH + stroke + (late?.let { it.size.width + pad * 2 } ?: 0f)
-            val canvasSize = Size(pill.width + around * 2, pill.height + around * 2)
+            // No more room than what's drawn takes, as a map holds hundreds of these: for the rim,
+            // the tip if it has one, and the delay. Alike on both sides of the middle, which is
+            // where the position goes.
+            val around = stroke + if (heading == null) 0f else tip * TIP_REACH
+            val above = maxOf(around, (late?.size?.height ?: 0) / 2f)
+            val beside = maxOf(around, late?.let { it.size.width + pad } ?: 0f)
+            val canvasSize = Size(pill.width + beside * 2, pill.height + above * 2)
             val bitmap = ImageBitmap(ceil(canvasSize.width).toInt(), ceil(canvasSize.height).toInt())
             CanvasDrawScope().draw(this, direction, Canvas(bitmap), canvasSize) {
-                val corner = Offset(around, around)
+                val corner = Offset(beside, above)
                 val radius = CornerRadius(pill.height / 2)
                 val dashes = if (estimated) PathEffect.dashPathEffect(floatArrayOf(stroke * 2, stroke * 2)) else null
                 heading?.let { pillTip(it, corner, pill, tip, stroke, fill, rim, alpha) }

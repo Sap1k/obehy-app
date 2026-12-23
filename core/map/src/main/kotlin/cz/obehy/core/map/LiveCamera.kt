@@ -9,13 +9,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import cz.obehy.core.model.LatLon
 import cz.obehy.core.model.MapBounds
 import cz.obehy.core.ui.ObehyTheme
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraUpdate
@@ -66,42 +69,53 @@ internal fun ridingAlong(glideMillis: Int): CameraAnimation =
 /** How long the camera takes to go from one framing to another. */
 private val REFRAME_TIME = 800.milliseconds
 
-/** Tells [onViewport] what's in view each time the camera comes to rest, [onGesture] when a finger moved it. */
+/**
+ * Tells [view] what's in view as the camera moves, so that pills are drawn on the way to them, and
+ * [onViewport] once it's at rest, or has gone so far that [view]'s area is another. [onGesture] is told
+ * where a finger has left the map. The map calls every step of a drag a move of its own, begun and
+ * ended: only its [MapState.cameraMotion] tells when a gesture is over, and the glide after it.
+ */
 @Composable
 internal fun ViewportReports(
     state: MapState,
+    view: LiveView,
     onViewport: (MapBounds, Double) -> Unit,
     onGesture: (MapBounds) -> Unit,
 ) {
     val report by rememberUpdatedState(onViewport)
     val gesture by rememberUpdatedState(onGesture)
-    LaunchedEffect(state) {
+    LaunchedEffect(state, view) {
         var byHand = false
-        var last: Pair<MapBounds, Double>? = null
+        var reported: Pair<MapBounds, Double>? = null
+
+        fun look() {
+            val bounds = state.visibleBounds() ?: return
+            val zoom = state.cameraPosition.zoom
+            val area = view.area
+            view.show(bounds, zoom)
+            val resting = !state.cameraMotion.gestureInProgress
+            if (resting) {
+                view.rest()
+                if (byHand) gesture(bounds)
+                byHand = false
+            }
+            // A rest comes after every repaint, so only a view that has changed is told.
+            if ((resting || view.area != area) && bounds to zoom != reported) {
+                reported = bounds to zoom
+                report(bounds, zoom)
+            }
+        }
+        launch { snapshotFlow { state.cameraMotion.gestureInProgress }.filter { !it }.collect { look() } }
         state.events.collect { event ->
             when (event) {
-                is MapEvent.GestureStarted -> {
-                    byHand = true
-                }
+                is MapEvent.GestureStarted -> byHand = true
 
-                // The first rest after loading counts too: until then nothing knows what's in view. A
-                // rest comes after every repaint, so only a view that has changed is told.
-                is MapEvent.CameraMoveEnded, is MapEvent.StyleLoaded, is MapEvent.Idle -> {
-                    val bounds = state.visibleBounds() ?: return@collect
-                    if (byHand && event is MapEvent.CameraMoveEnded) {
-                        byHand = false
-                        gesture(bounds)
-                    }
-                    val view = bounds to state.cameraPosition.zoom
-                    if (view != last) {
-                        last = view
-                        report(view.first, view.second)
-                    }
-                }
+                is MapEvent.CameraMoved -> if (view.nearsPills(state.cameraPosition.zoom)) look()
 
-                else -> {
-                    Unit
-                }
+                // The first rest after loading counts too: until then nothing knows what's in view.
+                is MapEvent.CameraMoveEnded, is MapEvent.StyleLoaded, is MapEvent.Idle -> look()
+
+                else -> Unit
             }
         }
     }

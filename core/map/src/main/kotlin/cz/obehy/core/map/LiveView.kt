@@ -16,8 +16,11 @@ private const val PILL_LEAD = 1f
 /** The vehicles worked on reach this far past the view (a share of it), so a small pan finds them drawn. */
 private const val VIEW_MARGIN = 0.5
 
+/** Once they reach across this many views, zoomed in, there are too many of them out of sight. */
+private const val VIEWS_ACROSS = 5
+
 /**
- * What a live map has in view, as far as its vehicles care. Only [area] and [pills] are watched, and
+ * What a live map has in view, as far as its vehicles care. Only [area], [pills] and [closeIn] are watched, and
  * they change seldom: a pan within the area, or a zoom that keeps dots dots, costs nothing.
  */
 @Stable
@@ -29,23 +32,39 @@ internal class LiveView(
         private set
 
     /** Whether pills show, or are about to. */
-    var pills: Boolean by mutableStateOf(needsPills())
+    var pills: Boolean by mutableStateOf(needsPills(zoom))
+        private set
+
+    /** Whether the map has come to rest close enough in for pills, and not left since. */
+    var closeIn: Boolean by mutableStateOf(false)
         private set
 
     private var bounds: MapBounds? = null
 
-    /** The camera came to rest on [bounds], [zoom] in. */
+    /** Whether a camera on its way, now [zoom] in, is about to show pills that aren't being drawn yet. */
+    fun nearsPills(zoom: Double): Boolean = !pills && needsPills(zoom)
+
+    /** The camera is at [bounds], [zoom] in. */
     fun show(
         bounds: MapBounds,
         zoom: Double,
     ) {
         this.bounds = bounds
         this.zoom = zoom
-        pills = needsPills()
-        if (area?.covers(bounds) != true) area = bounds.grown(VIEW_MARGIN)
+        pills = needsPills(zoom)
+        if (zoom < PILLS_FROM) closeIn = false
+        val fits = area?.let { it.covers(bounds) && it.across < bounds.across * VIEWS_ACROSS } == true
+        if (!fits) area = bounds.grown(VIEW_MARGIN)
     }
 
-    private fun needsPills() = zoom >= PILLS_FROM - PILL_LEAD
+    /** The camera stays where it was last [show]n. */
+    fun rest() {
+        closeIn = zoom >= PILLS_FROM
+    }
+
+    private val MapBounds.across: Double get() = east - west
+
+    private fun needsPills(zoom: Double) = zoom >= PILLS_FROM - PILL_LEAD
 
     /** Dots don't glide: so far out, no one could tell. */
     fun glideRules(millis: Int) = GlideRules(if (pills) millis else 0, zoom, bounds)
@@ -71,6 +90,10 @@ internal data class WantedVehicles(
         return others + listOfNotNull(selected)
     }
 
-    /** Those of [drawn] that need pictures: dots go without. */
-    fun pictured(drawn: List<LiveVehicle>): List<LiveVehicle> = if (pills) drawn else listOfNotNull(selected)
+    /** Those of [drawn] that need pictures, the ones most in view first: dots go without. */
+    fun pictured(drawn: List<LiveVehicle>): List<LiveVehicle> {
+        if (!pills) return listOfNotNull(selected)
+        val middle = area?.center ?: return drawn
+        return drawn.sortedBy { if (it.id == selected?.id) -1.0 else it.at.position.metresTo(middle) }
+    }
 }

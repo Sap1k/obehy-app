@@ -81,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import cz.obehy.core.map.GLIDE_MS
 import cz.obehy.core.map.LiveMap
+import cz.obehy.core.map.LiveMapState
 import cz.obehy.core.map.LivePath
 import cz.obehy.core.map.PathStop
 import cz.obehy.core.model.BoardSide
@@ -116,7 +117,7 @@ internal fun MapDestination(
     }
     // The screen sees only what it can ask for, not the view model behind it.
     val actions: MapActions = remember(viewModel) { viewModel }
-    MapScreen(state, actions, modifier)
+    MapScreen(state, viewModel.map, actions, modifier)
 }
 
 /** What the map screen can be asked to do. */
@@ -179,6 +180,7 @@ internal interface MapActions {
 @Composable
 internal fun MapScreen(
     state: MapUiState,
+    map: LiveMapState,
     actions: MapActions,
     modifier: Modifier = Modifier,
 ) {
@@ -291,9 +293,9 @@ internal fun MapScreen(
                 val pathStops = remember(detail, state.vehicles) { detail?.pathStops().orEmpty() }
                 val path = remember(detail, state.source, pathStops) { detail?.path(state.source, pathStops) }
                 LiveMap(
+                    map,
                     vehicles = shown,
-                    start = remember { state.me ?: LatLon(CZECHIA_LAT, CZECHIA_LON) },
-                    startZoom = remember { if (state.me != null) START_ZOOM_HERE else START_ZOOM_COUNTRY },
+                    start = state.start,
                     onViewport = actions::onViewport,
                     onVehicleClick = actions::selectVehicle,
                     onStopClick = actions::selectStop,
@@ -639,7 +641,3 @@ private const val PEEK_SHARE = 0.6f
 private const val SHEET_SCALE = 0.96f
 
 private const val RAILVIZ_GLIDE_MS = 1_000
-private const val CZECHIA_LAT = 49.8
-private const val CZECHIA_LON = 15.5
-private const val START_ZOOM_COUNTRY = 7.0
-private const val START_ZOOM_HERE = 13.0

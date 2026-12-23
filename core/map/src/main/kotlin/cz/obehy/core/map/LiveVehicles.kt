@@ -1,5 +1,6 @@
 package cz.obehy.core.map
 
+import android.os.LocaleList
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -10,11 +11,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import cz.obehy.core.model.LiveVehicle
 import cz.obehy.core.ui.components.VehicleMarkerPainter
 import cz.obehy.core.ui.components.rememberVehicleMarkerPainter
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -23,49 +28,65 @@ import kotlinx.coroutines.withContext
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.source.GeoJsonData
 import org.maplibre.compose.source.GeoJsonSourceHandle
-import org.maplibre.compose.style.MapStyleState
+import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.style.ResolvedStyleImage
 import org.maplibre.compose.style.StyleImages
 import org.maplibre.compose.style.StyleLoadState
 import java.time.Instant
 
 /**
- * Keeps [state]'s vehicle sources (see [VehicleSource]) showing [vehicles] and the [selected] one, as
- * [view] sees them. It draws nothing itself, and nothing of the map is composed again for a step of a
+ * Keeps [open]'s vehicle sources (see [VehicleSource]) showing [vehicles] and the [selected] one, as
+ * its view sees them. It draws nothing itself, and nothing of the map is composed again for a step of a
  * glide: only the vehicles that move are sent, and all of it is worked out away from the main thread.
  */
 @Composable
 internal fun LiveVehicles(
-    state: MapState,
-    view: LiveView,
+    open: OpenLiveMap,
+    look: MapLook,
     vehicles: List<LiveVehicle>,
     selected: LiveVehicle?,
     alone: Boolean,
     glideMillis: Int,
 ) {
+    val view = open.view
+    val style = open.map.style
     val painter = rememberVehicleMarkerPainter()
+    val drawnFor = PicturesLook(look, LocalDensity.current, LocalConfiguration.current.locales)
     val colours =
         DotColours(MaterialTheme.colorScheme.secondary.hex(), MaterialTheme.colorScheme.surface.hex())
     val wanted by rememberUpdatedState(
         WantedVehicles(vehicles, selected, alone, glideMillis, view.area, view.pills),
     )
-    LaunchedEffect(state, view, painter, colours) {
+    LaunchedEffect(open, painter, drawnFor, colours) {
         // A map that loads its style anew (another theme) comes back with nothing in it.
-        snapshotFlow { state.style.loadState == StyleLoadState.Ready }.collectLatest { ready ->
-            if (ready) VehicleFeed(state.style, view, painter, colours).run { wanted }
+        snapshotFlow { style.baseStyle.takeIf { style.loadState == StyleLoadState.Ready } }.collectLatest { loaded ->
+            val pictures =
+                loaded?.let {
+                    open.pictures?.takeIf { it.style == loaded && it.look == drawnFor }
+                        ?: MarkerPictures(style.images, painter, loaded, drawnFor)
+                }
+            open.pictures = pictures
+            if (pictures != null) VehicleFeed(open.map, view, pictures, colours).run { wanted }
         }
     }
 }
 
-/** Tells one loaded map [style] about its vehicles. */
+/** All that changes how a marker is drawn, whatever it says. */
+internal data class PicturesLook(
+    val map: MapLook,
+    val density: Density,
+    val locales: LocaleList,
+)
+
+/** Tells the [map], with one style loaded, about its vehicles. */
 private class VehicleFeed(
-    private val style: MapStyleState,
+    private val map: MapState,
     private val view: LiveView,
-    private val painter: VehicleMarkerPainter,
+    private val pictures: MarkerPictures,
     private val colours: DotColours,
 ) {
-    private val pictures = MarkerPictures(style.images, painter)
     private var scene = VehicleScene()
+    private val clock = GlideClock()
 
     /** What each source holds, as far as this feed knows: at first nothing, as the map may still hold another's. */
     private val sent = mutableMapOf<VehicleSource, String>()
@@ -95,7 +116,7 @@ private class VehicleFeed(
         val rules = view.glideRules(glideMillis)
         val (next, updates) =
             withContext(Dispatchers.Default) {
-                val next = before.next(cast, now, rules, colours, painter::tipReach)
+                val next = before.next(cast, now, rules, colours, pictures.painter::tipReach)
                 next to next.updatesFrom(before, now)
             }
         scene = next
@@ -108,13 +129,15 @@ private class VehicleFeed(
         }
     }
 
-    private suspend fun frame(): Long = withFrameMillis { it }
+    /** Time for glides, frame by frame. For a crowd it stands still while a finger moves the map, which needs all the time there is. */
+    private suspend fun frame(): Long =
+        withFrameMillis { clock.at(it, held = scene.isCrowded && map.cameraMotion.gestureInProgress) }
 
     /** A source is sent only when it has changed: the map lays all of it out again. */
     private fun send(updates: List<SourceUpdate>) {
         updates.forEach { (source, json) ->
             if (sent[source] == json) return@forEach
-            val handle = style.sources[source.id] as? GeoJsonSourceHandle
+            val handle = map.style.sources[source.id] as? GeoJsonSourceHandle
             handle?.asMutable?.setData(GeoJsonData.JsonString(json)) ?: return
             sent[source] = json
         }
@@ -123,11 +146,14 @@ private class VehicleFeed(
 
 /**
  * The markers' pictures, each drawn once, in the background, and given to the map before any vehicle
- * is named after it: the first a little before pills show.
+ * is named after it: the first a little before pills show. They're good for as long as the map has
+ * the [style] they were given to, and markers have this [look].
  */
-private class MarkerPictures(
+internal class MarkerPictures(
     private val images: StyleImages,
-    private val painter: VehicleMarkerPainter,
+    val painter: VehicleMarkerPainter,
+    val style: BaseStyle,
+    val look: PicturesLook,
 ) {
     /** The pictures the vehicles want, by name. */
     var wanted by mutableStateOf(emptyMap<String, MarkerPicture>())
@@ -137,7 +163,7 @@ private class MarkerPictures(
         private set
 
     /**
-     * Draws what's [wanted] and not yet [ready], a batch at a time. Each batch is twice the one before:
+     * Draws what's [wanted] and not yet [ready], a batch at a time, in the order wanted. Each batch is twice the one before:
      * the first pills show soon, and a screenful needs only a few rounds of naming the vehicles anew.
      */
     suspend fun keepUp() {
@@ -146,8 +172,12 @@ private class MarkerPictures(
             val missing = snapshotFlow { wanted.filterKeys { it !in ready } }.first { it.isNotEmpty() }
             val next = missing.entries.take(batch)
             val drawn =
-                withContext(PAINTING) {
-                    next.associate { (name, picture) -> name to ResolvedStyleImage.fromBitmap(painter.draw(picture)) }
+                coroutineScope {
+                    next
+                        .map { (name, picture) ->
+                            async(PAINTING) { name to ResolvedStyleImage.fromBitmap(painter.draw(picture)) }
+                        }.awaitAll()
+                        .toMap()
                 }
             images.setAll(drawn)
             ready += drawn.keys
@@ -179,12 +209,11 @@ private fun VehicleMarkerPainter.draw(picture: MarkerPicture): ImageBitmap =
         )
     }
 
-/** Markers are drawn one at a time, off the main thread: the painter isn't for two at once. */
-@OptIn(ExperimentalCoroutinesApi::class)
-private val PAINTING = Dispatchers.Default.limitedParallelism(1)
+/** Markers are drawn a few at a time, off the main thread, which leaves it cores to draw the map with. */
+private val PAINTING = Dispatchers.Default.limitedParallelism(4)
 
 /** How many pictures are first drawn before they're handed to the map together. */
 private const val FIRST_BATCH = 24
 
 /** Past this many pictures in the map, those no vehicle needs are dropped. */
-private const val PICTURES_KEPT = 1_500
+private const val PICTURES_KEPT = 800
