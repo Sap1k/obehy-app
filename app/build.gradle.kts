@@ -12,8 +12,8 @@ android {
     defaultConfig {
         applicationId = "cz.obehy.app"
         // One more with every public release; the API keeps what each of them reads (CLAUDE.md, "Releasing").
-        versionCode = 2
-        versionName = "0.1.0b"
+        versionCode = 3
+        versionName = "0.1.0c"
     }
 
     buildFeatures {
